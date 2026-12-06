@@ -372,11 +372,58 @@ export default function FindingsTab({
 
                 <div>
                   <div className="mb-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
-                    Evidence payload
+                    Details
                   </div>
-                  <pre className="max-h-60 overflow-auto rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 font-mono text-[11px] text-[var(--text-secondary)]">
-                    {JSON.stringify(selectedFinding.details, null, 2)}
-                  </pre>
+                  {Object.keys(selectedFinding.details ?? {}).length === 0 ? (
+                    <p className="text-[12px] text-[var(--text-muted)]">
+                      No additional evidence recorded.
+                    </p>
+                  ) : (
+                    <dl className="divide-y divide-[var(--border-hairline)] rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[12px]">
+                      {Object.entries(selectedFinding.details).map(([k, v]) => {
+                        const label = k
+                          .replace(/_/g, " ")
+                          .replace(/^\w/, (c) => c.toUpperCase());
+                        let formatted: string;
+                        if (v === null || v === undefined) {
+                          formatted = "—";
+                        } else if (typeof v === "boolean") {
+                          formatted = v ? "Yes" : "No";
+                        } else if (typeof v === "number") {
+                          formatted = formatNumber(v, 4);
+                        } else if (Array.isArray(v)) {
+                          formatted =
+                            v.length === 0
+                              ? "None"
+                              : v
+                                  .slice(0, 6)
+                                  .map((item) =>
+                                    typeof item === "object" && item !== null
+                                      ? Object.values(item).join(" · ")
+                                      : String(item),
+                                  )
+                                  .join(", ") + (v.length > 6 ? ` (+${v.length - 6} more)` : "");
+                        } else if (typeof v === "object") {
+                          formatted = Object.entries(v as Record<string, unknown>)
+                            .map(([sk, sv]) => `${sk}: ${String(sv)}`)
+                            .join(" · ");
+                        } else {
+                          formatted = String(v);
+                        }
+                        return (
+                          <div
+                            key={k}
+                            className="flex items-start justify-between gap-3 px-3 py-2"
+                          >
+                            <dt className="shrink-0 text-[var(--text-muted)]">{label}</dt>
+                            <dd className="text-right font-mono text-[var(--text-primary)] break-words min-w-0">
+                              {formatted}
+                            </dd>
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  )}
                 </div>
 
                 <div className="text-[11px] font-mono text-[var(--text-muted)] break-all">

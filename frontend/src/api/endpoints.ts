@@ -1,4 +1,4 @@
-import { requestJson } from "./client";
+import { API_BASE_URL, requestJson } from "./client";
 import type {
   AIInterpretationListResponse,
   AIInterpretationResponse,
@@ -7,6 +7,7 @@ import type {
   DatasetProfileListResponse,
   DatasetProfileResponse,
   DatasetResponse,
+  DatasetRowsPreviewResponse,
   DatasetVersionListResponse,
   DetectionRunResponse,
   FindingListResponse,
@@ -47,6 +48,12 @@ export const datasetsApi = {
     requestJson<DatasetVersionListResponse>(
       withPage(`/datasets/${datasetId}/versions`, page, pageSize),
     ),
+  previewRows: (datasetId: string, versionId: string, page = 1, pageSize = 50) =>
+    requestJson<DatasetRowsPreviewResponse>(
+      withPage(`/datasets/${datasetId}/versions/${versionId}/rows`, page, pageSize),
+    ),
+  downloadUrl: (datasetId: string, versionId: string) =>
+    `${API_BASE_URL}/datasets/${datasetId}/versions/${versionId}/download`,
 };
 
 export const profilesApi = {

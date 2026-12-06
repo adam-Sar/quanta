@@ -1,20 +1,25 @@
 """Orchestrate safe uploads across storage, metadata readers, and PostgreSQL."""
 
 import logging
+import math
 from dataclasses import dataclass
-from typing import TypeVar
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
+import polars as pl
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.models.dataset import Dataset, DatasetColumn, DatasetVersion
 from app.db.repositories.datasets import DatasetRepository
+from app.ingestion.exceptions import InvalidDatasetFileError
 from app.ingestion.readers.registry import MetadataReaderRegistry
-from app.ingestion.types import DatasetVersionStatus, StagedUpload
+from app.ingestion.types import DatasetFormat, DatasetVersionStatus, StagedUpload
 from app.ingestion.validators.files import DatasetFileValidator, normalize_original_filename
-from app.services.exceptions import DatasetNotFoundError
+from app.services.exceptions import DatasetNotFoundError, DatasetVersionNotFoundError
 from app.storage.files import FileStorage
 
 logger = logging.getLogger(__name__)
@@ -150,6 +155,59 @@ class DatasetService:
         )
         return Page(items=tuple(versions), total_items=total)
 
+    def get_version(self, dataset_id: UUID, version_id: UUID) -> DatasetVersion:
+        if not self.repository.exists(dataset_id):
+            raise DatasetNotFoundError(dataset_id)
+        version = self.repository.get_version(dataset_id, version_id)
+        if version is None:
+            raise DatasetVersionNotFoundError(dataset_id, version_id)
+        return version
+
+    def version_file_path(self, dataset_id: UUID, version_id: UUID) -> tuple[DatasetVersion, Path]:
+        version = self.get_version(dataset_id, version_id)
+        try:
+            path = self.storage.path_for(version.storage_key)
+        except ValueError as exc:
+            raise InvalidDatasetFileError("invalid_storage_key") from exc
+        if not path.is_file():
+            raise InvalidDatasetFileError("dataset_file_missing")
+        return version, path
+
+    def preview_rows(
+        self,
+        dataset_id: UUID,
+        version_id: UUID,
+        *,
+        page: int,
+        page_size: int,
+    ) -> tuple[DatasetVersion, list[str], list[dict[str, Any]]]:
+        version, path = self.version_file_path(dataset_id, version_id)
+        offset = (page - 1) * page_size
+        fmt = DatasetFormat(version.format)
+        try:
+            if fmt is DatasetFormat.CSV:
+                lazy = pl.scan_csv(
+                    path,
+                    has_header=True,
+                    infer_schema_length=self.settings.csv_infer_schema_length,
+                    try_parse_dates=True,
+                    encoding="utf8",
+                    ignore_errors=False,
+                )
+            elif fmt is DatasetFormat.PARQUET:
+                lazy = pl.scan_parquet(path)
+            else:  # pragma: no cover - guarded by DatasetFormat enum
+                raise InvalidDatasetFileError("unsupported_format")
+            frame = lazy.slice(offset, page_size).collect()
+        except (OSError, UnicodeError, pl.exceptions.PolarsError, ValueError) as exc:
+            raise InvalidDatasetFileError("dataset_preview_failed") from exc
+
+        rows = [
+            {col: _json_cell(val) for col, val in row.items()}
+            for row in frame.to_dicts()
+        ]
+        return version, list(frame.columns), rows
+
     def _delete_after_failure(self, storage_key: str) -> None:
         try:
             self.storage.delete(storage_key)
@@ -158,3 +216,21 @@ class DatasetService:
                 "ingestion_compensation_failed",
                 extra={"error_code": "storage_cleanup_failed"},
             )
+
+
+def _json_cell(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+        return None
+    if isinstance(value, (datetime, date, time)):
+        return value.isoformat()
+    if isinstance(value, timedelta):
+        return str(value)
+    if isinstance(value, bytes):
+        return f"<{len(value)} bytes>"
+    if isinstance(value, list):
+        return [_json_cell(item) for item in value]
+    if isinstance(value, dict):
+        return {str(k): _json_cell(v) for k, v in value.items()}
+    return value

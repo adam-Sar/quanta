@@ -126,6 +126,15 @@ export interface DatasetVersionListResponse {
   pagination: Pagination;
 }
 
+export interface DatasetRowsPreviewResponse {
+  dataset_id: string;
+  version_id: string;
+  version_number: number;
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+  pagination: Pagination;
+}
+
 /* Profiles (Task 3) */
 export type ColumnSamplingFlag = "full" | "sampled";
 

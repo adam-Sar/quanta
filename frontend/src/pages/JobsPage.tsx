@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { Play, PlaySquare } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ChevronRight, Play, PlaySquare } from "lucide-react";
 import { useDatasetJobs, useDatasetMutations, useDatasets } from "@/api/hooks";
-import type { JobKindLiteral } from "@/api/types";
+import type { JobKindLiteral, JobResponse } from "@/api/types";
 import { JobStatusBadge } from "@/components/common/DomainBadges";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
@@ -23,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDurationMs, formatTimestamp } from "@/lib/utils";
+import { formatDurationMs, formatNumber, formatTimestamp } from "@/lib/utils";
 
 const QUICK_JOB_KINDS: Array<{ kind: JobKindLiteral; label: string }> = [
   { kind: "profile", label: "Profile dataset" },
@@ -32,7 +32,81 @@ const QUICK_JOB_KINDS: Array<{ kind: JobKindLiteral; label: string }> = [
   { kind: "recommendations", label: "Generate recommendations" },
 ];
 
+function tabForJobKind(kind: string): string {
+  switch (kind) {
+    case "profile":
+      return "profile";
+    case "detect":
+      return "findings";
+    case "score":
+      return "score";
+    case "recommendations":
+    case "validate":
+    case "apply":
+      return "recommendations";
+    case "ai":
+    case "interpret":
+      return "ai";
+    default:
+      return "profile";
+  }
+}
+
+function formatJobOutcome(job: JobResponse): string {
+  const error = job.error ?? {};
+  if (Object.keys(error).length > 0) {
+    const msg = error.message ?? error.code ?? error.detail;
+    return typeof msg === "string" && msg.trim() ? msg : "Job failed";
+  }
+
+  const res = job.result ?? {};
+  if (Object.keys(res).length === 0) {
+    return job.status === "pending" || job.status === "running" ? "In progress" : "—";
+  }
+
+  if (job.kind === "score" && typeof res.score === "number") {
+    const grade = typeof res.grade === "string" ? ` (${res.grade})` : "";
+    return `Score ${res.score.toFixed(2)}${grade}`;
+  }
+  if (job.kind === "detect") {
+    const count =
+      typeof res.finding_count === "number"
+        ? res.finding_count
+        : Array.isArray(res.finding_ids)
+          ? res.finding_ids.length
+          : null;
+    if (count !== null) {
+      return `${formatNumber(count)} finding${count === 1 ? "" : "s"}`;
+    }
+  }
+  if (job.kind === "profile") {
+    const sample =
+      typeof res.sample_size === "number" ? `${formatNumber(res.sample_size)} rows profiled` : null;
+    const cols =
+      typeof res.column_count === "number" ? `${formatNumber(res.column_count)} cols` : null;
+    if (sample || cols) return [sample, cols].filter(Boolean).join(" · ");
+    return "Profile completed";
+  }
+  if (job.kind === "recommendations") {
+    const count = Array.isArray(res.recommendation_ids)
+      ? res.recommendation_ids.length
+      : typeof res.recommendation_count === "number"
+        ? res.recommendation_count
+        : null;
+    if (count !== null) {
+      return `${formatNumber(count)} recommendation${count === 1 ? "" : "s"}`;
+    }
+  }
+
+  const pairs = Object.entries(res)
+    .filter(([k]) => !k.endsWith("_id") && !k.endsWith("_ids"))
+    .slice(0, 3)
+    .map(([k, v]) => `${k.replace(/_/g, " ")}: ${Array.isArray(v) ? v.length : String(v)}`);
+  return pairs.length > 0 ? pairs.join(" · ") : "Completed";
+}
+
 export default function JobsPage() {
+  const navigate = useNavigate();
   const { data: datasetsData, isLoading: loadingDatasets } = useDatasets(1, 50);
   const datasets = datasetsData?.items ?? [];
 
@@ -170,7 +244,8 @@ export default function JobsPage() {
                     <TableHead>Duration</TableHead>
                     <TableHead>Formula</TableHead>
                     <TableHead>Created</TableHead>
-                    <TableHead>Result / Error</TableHead>
+                    <TableHead>Outcome</TableHead>
+                    <TableHead className="w-8" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -181,13 +256,28 @@ export default function JobsPage() {
                           new Date(job.started_at).getTime()
                         : null;
                     const hasError = Object.keys(job.error ?? {}).length > 0;
+                    const targetUrl = `/datasets/${job.dataset_id}?tab=${tabForJobKind(job.kind)}`;
 
                     return (
-                      <TableRow key={job.job_id}>
+                      <TableRow
+                        key={job.job_id}
+                        role="link"
+                        tabIndex={0}
+                        onClick={() => navigate(targetUrl)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            navigate(targetUrl);
+                          }
+                        }}
+                        className="cursor-pointer hover:bg-[var(--bg-hover)]"
+                      >
                         <TableCell className="font-mono text-[12px] font-medium">
                           {job.kind}
                         </TableCell>
-                        <TableCell>{job.title}</TableCell>
+                        <TableCell className="font-medium text-[var(--text-primary)]">
+                          {job.title}
+                        </TableCell>
                         <TableCell>
                           <JobStatusBadge status={job.status} />
                         </TableCell>
@@ -200,10 +290,17 @@ export default function JobsPage() {
                         <TableCell className="text-[12px] text-[var(--text-secondary)] whitespace-nowrap">
                           {formatTimestamp(job.created_at)}
                         </TableCell>
-                        <TableCell className="max-w-xs truncate font-mono text-[11px] text-[var(--text-secondary)]">
-                          {hasError
-                            ? JSON.stringify(job.error)
-                            : JSON.stringify(job.result)}
+                        <TableCell
+                          className={
+                            hasError
+                              ? "max-w-xs truncate text-[12px] text-[var(--status-critical)]"
+                              : "max-w-xs truncate text-[12px] text-[var(--text-secondary)]"
+                          }
+                        >
+                          {formatJobOutcome(job)}
+                        </TableCell>
+                        <TableCell className="text-right text-[var(--text-muted)]">
+                          <ChevronRight className="inline h-4 w-4" strokeWidth={1.5} />
                         </TableCell>
                       </TableRow>
                     );

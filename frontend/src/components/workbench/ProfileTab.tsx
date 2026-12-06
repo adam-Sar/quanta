@@ -7,8 +7,8 @@ import {
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
-import { ArrowUpDown, BarChart3, Play, Search } from "lucide-react";
-import { isNotReadyConflict } from "@/api/hooks";
+import { ArrowUpDown, BarChart3, Play, Search, Table2 } from "lucide-react";
+import { isNotReadyConflict, useVersionRows } from "@/api/hooks";
 import type {
   ColumnProfileResponse,
   DatasetColumnResponse,
@@ -78,6 +78,7 @@ function summarizeColumn(row: UnifiedColumnRow): string {
 }
 
 export default function ProfileTab({
+  datasetId,
   version,
   isLatestVersion,
   profile,
@@ -90,11 +91,25 @@ export default function ProfileTab({
   runProfileError,
   onOpenFindingsForColumn,
 }: ProfileTabProps) {
+  const [viewMode, setViewMode] = useState<"columns" | "rows">("columns");
+  const [rowsPage, setRowsPage] = useState(1);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [sorting, setSorting] = useState<SortingState>([]);
   const [selectedColumnName, setSelectedColumnName] = useState<string | null>(
     initialColumn,
+  );
+
+  useEffect(() => {
+    setRowsPage(1);
+  }, [datasetId, version?.id]);
+
+  const rowsQuery = useVersionRows(
+    datasetId,
+    version?.id,
+    rowsPage,
+    50,
+    viewMode === "rows" && Boolean(version?.id),
   );
 
   const profileMap = useMemo(() => {
@@ -288,7 +303,144 @@ export default function ProfileTab({
 
   return (
     <div className="space-y-4">
-      {/* Status / Run Profile Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label="Data view mode"
+          className="inline-flex rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode("columns")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer",
+              viewMode === "columns"
+                ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)]"
+                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+            )}
+          >
+            <BarChart3 className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span>Columns ({rows.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("rows")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer",
+              viewMode === "rows"
+                ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)]"
+                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+            )}
+          >
+            <Table2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span>
+              Dataset rows{version ? ` (${formatNumber(version.row_count)})` : ""}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {viewMode === "rows" ? (
+        <Card className="overflow-hidden">
+          <CardHeader className="py-3.5">
+            <CardTitle>
+              Dataset preview{version ? ` · v${version.version_number}` : ""}
+            </CardTitle>
+            {rowsQuery.data && (
+              <span className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">
+                {formatNumber(rowsQuery.data.pagination.total_items)} rows ·{" "}
+                {rowsQuery.data.columns.length} columns
+              </span>
+            )}
+          </CardHeader>
+
+          {rowsQuery.isLoading ? (
+            <div className="p-8 text-center text-[13px] text-[var(--text-muted)]">
+              Loading rows...
+            </div>
+          ) : rowsQuery.isError ? (
+            <div className="p-4">
+              <ErrorBanner error={rowsQuery.error} title="Failed to load rows" />
+            </div>
+          ) : !rowsQuery.data || rowsQuery.data.rows.length === 0 ? (
+            <div className="p-8 text-center text-[13px] text-[var(--text-muted)]">
+              No rows found in this version.
+            </div>
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-12 text-right font-mono">#</TableHead>
+                    {rowsQuery.data.columns.map((col) => (
+                      <TableHead key={col} className="whitespace-nowrap font-mono">
+                        {col}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rowsQuery.data.rows.map((row, idx) => {
+                    const rowNumber = (rowsPage - 1) * 50 + idx + 1;
+                    return (
+                      <TableRow key={rowNumber}>
+                        <TableCell className="text-right font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                          {rowNumber}
+                        </TableCell>
+                        {rowsQuery.data.columns.map((col) => {
+                          const val = row[col];
+                          return (
+                            <TableCell
+                              key={col}
+                              className="max-w-[260px] truncate font-mono text-[12px]"
+                              title={val === null || val === undefined ? "null" : String(val)}
+                            >
+                              {val === null || val === undefined ? (
+                                <span className="italic text-[var(--text-muted)]">null</span>
+                              ) : (
+                                String(val)
+                              )}
+                            </TableCell>
+                          );
+                        })}
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+
+              {rowsQuery.data.pagination.total_pages > 1 && (
+                <div className="flex items-center justify-between border-t border-[var(--border-hairline)] px-4 py-3 text-[12px] text-[var(--text-secondary)]">
+                  <span className="tabular-nums">
+                    Page {rowsQuery.data.pagination.page} of{" "}
+                    {rowsQuery.data.pagination.total_pages}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={rowsPage <= 1}
+                      onClick={() => setRowsPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={rowsPage >= rowsQuery.data.pagination.total_pages}
+                      onClick={() => setRowsPage((p) => p + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+      ) : (
+        <>
+          {/* Status / Run Profile Strip */}
       {notProfiledYet && (
         <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[#bae6fd] bg-[var(--accent-subtle)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-[13px] text-[var(--text-primary)]">
@@ -669,6 +821,8 @@ export default function ProfileTab({
           )}
         </Card>
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -335,3 +335,55 @@ def test_score_drift_handles_missing_sides(
     assert row.score_drift["base_score"] is None
     assert row.score_drift["target_score"] == pytest.approx(70.0)
     assert row.score_drift["delta"] is None
+
+
+def test_categorical_psi_runs_when_numeric_stats_are_all_none(
+    history_service: HistoryService,
+    session: Session,
+) -> None:
+    dataset_id, base_id, target_id = _seed_dataset_with_two_versions(session)
+    base_pid = _seed_profile_with_score(
+        session,
+        dataset_id=dataset_id,
+        version_id=base_id,
+        score=80.0,
+        grade=QualityGrade.B,
+    )
+    target_pid = _seed_profile_with_score(
+        session,
+        dataset_id=dataset_id,
+        version_id=target_id,
+        score=90.0,
+        grade=QualityGrade.A,
+    )
+    empty_numeric = {"min": None, "max": None, "mean": None, "median": None, "std": None, "sum": None}
+    session.add_all(
+        [
+            ColumnProfile(
+                dataset_profile_id=base_pid,
+                name="name",
+                ordinal_position=2,
+                metrics={
+                    "physical_type": "String",
+                    "top_values": [{"value": "alice", "count": 8}, {"value": "bob", "count": 2}],
+                    "numeric": empty_numeric,
+                },
+            ),
+            ColumnProfile(
+                dataset_profile_id=target_pid,
+                name="name",
+                ordinal_position=2,
+                metrics={
+                    "physical_type": "String",
+                    "top_values": [{"value": "alice", "count": 3}, {"value": "bob", "count": 7}],
+                    "numeric": empty_numeric,
+                },
+            ),
+        ]
+    )
+    session.commit()
+
+    row = history_service.compare_versions(dataset_id, base_id, target_id)
+    assert len(row.distribution_drift["categorical"]) == 1
+    assert row.distribution_drift["categorical"][0]["column"] == "name"
+    assert row.distribution_drift["categorical"][0]["psi"] > 0.0

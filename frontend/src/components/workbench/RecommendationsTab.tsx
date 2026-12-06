@@ -32,6 +32,33 @@ interface RecommendationsTabProps {
   onOpenVersions?: () => void;
 }
 
+const OPERATION_LABELS: Record<string, string> = {
+  drop_duplicates: "Drop duplicate rows",
+  drop_column: "Drop column",
+  impute_missing: "Impute missing values",
+  cap_outliers: "Cap outliers",
+  trim_whitespace: "Trim whitespace",
+  cast_type: "Cast column type",
+  review: "Manual review",
+};
+
+function formatParamLabel(key: string): string {
+  const clean = key.replace(/_/g, " ");
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+function formatParamValue(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) return value.join(", ") || "None";
+  if (typeof value === "string") {
+    return value.includes("_") && !value.includes(" ")
+      ? value.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())
+      : value;
+  }
+  return String(value);
+}
+
 function ValidationHistoryPanel({
   datasetId,
   latestVersionId,
@@ -96,18 +123,30 @@ function ValidationHistoryPanel({
         <p className="text-[var(--text-secondary)]">{recommendation.rationale}</p>
 
         {recommendation.operation && (
-          <div className="rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-2">
+          <div className="rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-2.5">
             <div className="flex items-center justify-between text-[12px]">
               <span className="font-medium text-[var(--text-secondary)]">
-                Constrained operation
+                Operation
               </span>
-              <code className="font-mono font-medium text-[var(--accent-primary)]">
-                {recommendation.operation.kind}
-              </code>
+              <span className="font-medium text-[var(--accent-primary)]">
+                {OPERATION_LABELS[recommendation.operation.kind] ??
+                  formatParamLabel(recommendation.operation.kind)}
+              </span>
             </div>
-            <pre className="overflow-x-auto font-mono text-[11px] text-[var(--text-secondary)]">
-              {JSON.stringify(recommendation.operation.params, null, 2)}
-            </pre>
+            {Object.keys(recommendation.operation.params ?? {}).length > 0 && (
+              <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-2 text-[12px]">
+                {Object.entries(recommendation.operation.params).map(([k, v]) => (
+                  <div key={k} className="min-w-0">
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {formatParamLabel(k)}
+                    </div>
+                    <div className="truncate font-mono text-[12px] text-[var(--text-primary)]">
+                      {formatParamValue(v)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

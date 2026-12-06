@@ -29,6 +29,8 @@ export const queryKeys = {
   datasets: (page: number, pageSize: number) => ["datasets", page, pageSize] as const,
   dataset: (id: string) => ["dataset", id] as const,
   versions: (id: string) => ["dataset", id, "versions"] as const,
+  rows: (id: string, versionId: string, page: number, pageSize: number) =>
+    ["dataset", id, "version", versionId, "rows", page, pageSize] as const,
   profile: (id: string, versionId?: string) =>
     ["dataset", id, "profile", versionId ?? "latest"] as const,
   profiles: (id: string) => ["dataset", id, "profiles"] as const,
@@ -89,6 +91,21 @@ export function useDatasetVersions(datasetId: string) {
     queryKey: queryKeys.versions(datasetId),
     queryFn: () => datasetsApi.listVersions(datasetId, 1, 100),
     enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useVersionRows(
+  datasetId: string,
+  versionId?: string,
+  page = 1,
+  pageSize = 50,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.rows(datasetId, versionId ?? "", page, pageSize),
+    queryFn: () => datasetsApi.previewRows(datasetId, versionId!, page, pageSize),
+    enabled: Boolean(datasetId && versionId && enabled),
     retry: retryUnlessMissingOrConflict,
   });
 }

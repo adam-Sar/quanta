@@ -25,6 +25,17 @@ class DatasetRepository:
         )
         return self.session.scalar(statement)
 
+    def get_version(self, dataset_id: UUID, version_id: UUID) -> "DatasetVersion | None":
+        statement = (
+            select(DatasetVersion)
+            .where(
+                DatasetVersion.id == version_id,
+                DatasetVersion.dataset_id == dataset_id,
+            )
+            .options(selectinload(DatasetVersion.columns))
+        )
+        return self.session.scalar(statement)
+
     def exists(self, dataset_id: UUID) -> bool:
         statement = select(Dataset.id).where(Dataset.id == dataset_id).limit(1)
         return self.session.scalar(statement) is not None

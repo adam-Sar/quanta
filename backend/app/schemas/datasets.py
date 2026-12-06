@@ -1,7 +1,7 @@
 """Public Pydantic contracts for dataset ingestion and retrieval."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import Field, field_validator
@@ -59,6 +59,15 @@ class DatasetListResponse(ApiModel):
 
 class DatasetVersionListResponse(ApiModel):
     items: list[DatasetVersionResponse]
+    pagination: Pagination
+
+
+class DatasetRowsPreviewResponse(ApiModel):
+    dataset_id: UUID
+    version_id: UUID
+    version_number: int = Field(ge=1)
+    columns: list[str]
+    rows: list[dict[str, Any]]
     pagination: Pagination
 
 

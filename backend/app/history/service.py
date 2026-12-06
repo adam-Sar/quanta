@@ -281,17 +281,17 @@ def _profile_to_views(
         api_column = by_name.get(column_row.name)
         if api_column is None:
             continue
-        if api_column.metrics.get("numeric") is not None:
-            stats = api_column.metrics.get("numeric") or {}
+        numeric_stats = api_column.metrics.get("numeric") or {}
+        if any(numeric_stats.get(m) is not None for m in ("mean", "median", "std", "min", "max")):
             views.append(
                 _NumericView(
                     name=api_column.name,
                     metrics={
-                        "mean": stats.get("mean"),
-                        "median": stats.get("median"),
-                        "std": stats.get("std"),
-                        "min": stats.get("min"),
-                        "max": stats.get("max"),
+                        "mean": numeric_stats.get("mean"),
+                        "median": numeric_stats.get("median"),
+                        "std": numeric_stats.get("std"),
+                        "min": numeric_stats.get("min"),
+                        "max": numeric_stats.get("max"),
                     },
                 )
             )

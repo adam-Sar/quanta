@@ -286,3 +286,36 @@ def test_versions_endpoint_returns_404_for_unknown_dataset(
     response = client.get("/datasets/00000000-0000-0000-0000-000000000000/versions")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "dataset_not_found"
+
+
+def test_preview_rows_and_download_version(
+    application: FastAPI,
+    client: TestClient,
+    dataset_environment: None,
+) -> None:
+    csv_bytes = b"id,name\n1,alice\n2,bob\n3,carol\n"
+    create_response = client.post(
+        "/datasets",
+        data={"name": "people"},
+        files={"file": ("people.csv", io.BytesIO(csv_bytes), "text/csv")},
+    )
+    dataset = create_response.json()
+    dataset_id = dataset["id"]
+    version_id = dataset["current_version"]["id"]
+
+    rows_resp = client.get(f"/datasets/{dataset_id}/versions/{version_id}/rows?page=2&page_size=2")
+    assert rows_resp.status_code == 200
+    rows_body = rows_resp.json()
+    assert rows_body["columns"] == ["id", "name"]
+    assert rows_body["rows"] == [{"id": 3, "name": "carol"}]
+    assert rows_body["pagination"] == {
+        "page": 2,
+        "page_size": 2,
+        "total_items": 3,
+        "total_pages": 2,
+    }
+
+    dl_resp = client.get(f"/datasets/{dataset_id}/versions/{version_id}/download")
+    assert dl_resp.status_code == 200
+    assert dl_resp.content == csv_bytes
+    assert "people_v1.csv" in dl_resp.headers.get("content-disposition", "")

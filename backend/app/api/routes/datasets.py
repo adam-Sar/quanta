@@ -1,9 +1,11 @@
 """HTTP routes for dataset ingestion and inspection."""
 
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from fastapi.responses import FileResponse
 
 from app.api.dependencies import get_dataset_service
 from app.db.models.dataset import Dataset, DatasetVersion
@@ -13,6 +15,7 @@ from app.schemas.datasets import (
     DatasetCreateForm,
     DatasetListResponse,
     DatasetResponse,
+    DatasetRowsPreviewResponse,
     DatasetVersionListResponse,
     DatasetVersionResponse,
     Pagination,
@@ -155,4 +158,59 @@ def list_dataset_versions(
     return DatasetVersionListResponse(
         items=[_to_version_response(version) for version in result.items],
         pagination=_pagination(page, page_size, result.total_items),
+    )
+
+
+@router.get(
+    "/{dataset_id}/versions/{version_id}/rows",
+    response_model=DatasetRowsPreviewResponse,
+    responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}},
+    summary="Preview paginated rows of a dataset version",
+    operation_id="preview_dataset_version_rows",
+)
+def preview_dataset_version_rows(
+    dataset_id: UUID,
+    version_id: UUID,
+    service: Annotated[DatasetService, Depends(get_dataset_service)],
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> DatasetRowsPreviewResponse:
+    version, columns, rows = service.preview_rows(
+        dataset_id,
+        version_id,
+        page=page,
+        page_size=page_size,
+    )
+    return DatasetRowsPreviewResponse(
+        dataset_id=dataset_id,
+        version_id=version.id,
+        version_number=version.version_number,
+        columns=columns,
+        rows=rows,
+        pagination=_pagination(page, page_size, version.row_count),
+    )
+
+
+@router.get(
+    "/{dataset_id}/versions/{version_id}/download",
+    responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}},
+    summary="Download stored file for a dataset version",
+    operation_id="download_dataset_version",
+)
+def download_dataset_version(
+    dataset_id: UUID,
+    version_id: UUID,
+    service: Annotated[DatasetService, Depends(get_dataset_service)],
+) -> FileResponse:
+    version, file_path = service.version_file_path(dataset_id, version_id)
+    stem = Path(version.original_filename).stem or "dataset"
+    ext = version.format.lower()
+    download_name = f"{stem}_v{version.version_number}.{ext}"
+    media_type = version.media_type or (
+        "text/csv" if ext == "csv" else "application/vnd.apache.parquet"
+    )
+    return FileResponse(
+        path=file_path,
+        media_type=media_type,
+        filename=download_name,
     )
