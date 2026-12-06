@@ -2,6 +2,7 @@ import { requestJson } from "./client";
 import type {
   AIInterpretationListResponse,
   AIInterpretationResponse,
+  ApplyRecommendationResponse,
   DatasetListResponse,
   DatasetProfileListResponse,
   DatasetProfileResponse,
@@ -154,6 +155,20 @@ export const recommendationsApi = {
     requestJson<ValidationResponse>(
       `/datasets/${datasetId}/recommendations/${recommendationId}/validate`,
       { method: "POST" },
+    ),
+  apply: (
+    datasetId: string,
+    recommendationId: string,
+    expectedVersionId?: string,
+  ) =>
+    requestJson<ApplyRecommendationResponse>(
+      `/datasets/${datasetId}/recommendations/${recommendationId}/apply`,
+      {
+        method: "POST",
+        body: expectedVersionId
+          ? JSON.stringify({ expected_version_id: expectedVersionId })
+          : undefined,
+      },
     ),
   listValidations: (
     datasetId: string,

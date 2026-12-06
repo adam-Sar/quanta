@@ -95,6 +95,7 @@ export default function DatasetWorkbenchPage() {
   const mutations = useDatasetMutations(datasetId);
 
   const [pipelineStep, setPipelineStep] = useState<string | null>(null);
+  const [pipelineNotice, setPipelineNotice] = useState<string | null>(null);
   const [pipelineError, setPipelineError] = useState<unknown>(null);
   const [copiedSha, setCopiedSha] = useState(false);
 
@@ -112,11 +113,18 @@ export default function DatasetWorkbenchPage() {
 
   const runFullPipeline = async () => {
     setPipelineError(null);
+    setPipelineNotice(null);
     try {
       setPipelineStep("1/5 Profiling columns");
       await mutations.runProfile.mutateAsync();
       setPipelineStep("2/5 Running anomaly detectors");
-      await mutations.runDetections.mutateAsync();
+      const detectionRun = await mutations.runDetections.mutateAsync();
+      if (detectionRun.finding_count === 0) {
+        setPipelineNotice(
+          "Profile and detection completed with 0 findings. Scoring, AI reasoning, and recommendations require at least one finding.",
+        );
+        return;
+      }
       setPipelineStep("3/5 Computing quality score");
       await mutations.runScore.mutateAsync();
       setPipelineStep("4/5 Generating AI reasoning");
@@ -159,8 +167,7 @@ export default function DatasetWorkbenchPage() {
   const dataset = datasetQuery.data;
   const profileReady = Boolean(profileQuery.data) && !isNotReadyConflict(profileQuery.error);
   const findingsCount = findingsQuery.data?.pagination.total_items ?? 0;
-  const detectionsReady =
-    findingsQuery.isSuccess && (findingsCount > 0 || profileReady);
+  const detectionsReady = findingsQuery.isSuccess && findingsCount > 0;
   const scoreReady = Boolean(scoreQuery.data) && !isNotReadyConflict(scoreQuery.error);
   const aiReady = (interpretationsQuery.data?.items.length ?? 0) > 0;
   const recsCount = recommendationsQuery.data?.pagination.total_items ?? 0;
@@ -338,6 +345,12 @@ export default function DatasetWorkbenchPage() {
         <ErrorBanner error={pipelineError} title="Pipeline run stopped" />
       )}
 
+      {pipelineNotice && (
+        <div className="rounded-[var(--radius-card)] border border-[#bae6fd] bg-[var(--accent-subtle)] px-4 py-3 text-[13px] text-[var(--text-primary)]">
+          {pipelineNotice}
+        </div>
+      )}
+
       {/* Kaggle-style horizontal tab strip */}
       <div
         role="tablist"
@@ -460,10 +473,13 @@ export default function DatasetWorkbenchPage() {
         {activeTab === "recommendations" && (
           <RecommendationsTab
             datasetId={datasetId}
+            latestVersionId={latestVersion?.id}
+            isLatestVersion={isLatestVersion}
             detectionsReady={detectionsReady}
             onInspectFinding={(findingId) =>
               setTab("findings", { finding: findingId, column: null })
             }
+            onOpenVersions={() => setTab("versions", { column: null, finding: null })}
           />
         )}
 

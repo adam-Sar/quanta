@@ -303,6 +303,21 @@ export function useDatasetMutations(datasetId: string) {
     },
   });
 
+  const applyRecommendation = useMutation({
+    mutationFn: ({
+      recommendationId,
+      expectedVersionId,
+    }: {
+      recommendationId: string;
+      expectedVersionId?: string;
+    }) =>
+      recommendationsApi.apply(datasetId, recommendationId, expectedVersionId),
+    onSuccess: () => {
+      invalidateWorkbench();
+      void qc.invalidateQueries({ queryKey: ["datasets"] });
+    },
+  });
+
   const createComparison = useMutation({
     mutationFn: (payload: HistoryComparisonRequest) =>
       historyApi.compare(datasetId, payload),
@@ -323,6 +338,7 @@ export function useDatasetMutations(datasetId: string) {
     runInterpretation,
     runRecommendations,
     validateRecommendation,
+    applyRecommendation,
     createComparison,
     createJob,
     invalidateWorkbench,

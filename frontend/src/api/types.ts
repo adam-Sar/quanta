@@ -448,6 +448,15 @@ export interface RecommendationListResponse {
   pagination: Pagination;
 }
 
+export interface ApplyRecommendationResponse {
+  recommendation_id: string;
+  validation_id: string;
+  dataset_id: string;
+  previous_version_id: string;
+  operation_kind: OperationKindLiteral;
+  version: DatasetVersionResponse;
+}
+
 /* Validations (Task 9) */
 export type ValidationStatusLiteral = "valid" | "warning" | "invalid";
 

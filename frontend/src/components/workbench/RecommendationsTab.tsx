@@ -5,7 +5,7 @@ import {
   useRecommendationValidations,
   useRecommendations,
 } from "@/api/hooks";
-import type { RecommendationResponse } from "@/api/types";
+import type { ApplyRecommendationResponse, RecommendationResponse } from "@/api/types";
 import {
   SeverityBadge,
   ValidationStatusBadge,
@@ -25,21 +25,37 @@ import { cn, formatNumber, formatPercent, formatTimestamp } from "@/lib/utils";
 
 interface RecommendationsTabProps {
   datasetId: string;
+  latestVersionId?: string;
+  isLatestVersion?: boolean;
   detectionsReady: boolean;
   onInspectFinding: (findingId: string) => void;
+  onOpenVersions?: () => void;
 }
 
 function ValidationHistoryPanel({
   datasetId,
+  latestVersionId,
+  isLatestVersion,
   recommendation,
   onValidate,
   isValidating,
+  onApply,
+  isApplying,
+  applyResult,
+  onOpenVersions,
 }: {
   datasetId: string;
+  latestVersionId?: string;
+  isLatestVersion: boolean;
   recommendation: RecommendationResponse;
   onValidate: () => void;
   isValidating: boolean;
+  onApply: () => void;
+  isApplying: boolean;
+  applyResult?: ApplyRecommendationResponse;
+  onOpenVersions?: () => void;
 }) {
+  const [confirmingApply, setConfirmingApply] = useState(false);
   const validationsQuery = useRecommendationValidations(
     datasetId,
     recommendation.recommendation_id,
@@ -47,16 +63,33 @@ function ValidationHistoryPanel({
   const validations = validationsQuery.data?.items ?? [];
   const latestValidation = validations[0] ?? null;
 
+  const opKind = recommendation.operation?.kind;
+  const isApplicableOp = Boolean(opKind && opKind !== "review");
+  const hasPassingValidation = Boolean(
+    latestValidation &&
+      (latestValidation.status === "valid" || latestValidation.status === "warning") &&
+      (!latestVersionId || latestValidation.dataset_version_id === latestVersionId),
+  );
+  const canApply = isLatestVersion && isApplicableOp && hasPassingValidation;
+
+  const disabledReason = !isLatestVersion
+    ? "Switch to the latest dataset version to apply changes."
+    : !isApplicableOp
+      ? "Review recommendations are advisory only and cannot mutate rows."
+      : !hasPassingValidation
+        ? "Run Validate impact on the latest version before applying."
+        : "";
+
   return (
     <Card className="lg:sticky lg:top-20">
       <CardHeader className="py-3.5">
         <div>
           <div className="text-[12px] text-[var(--text-muted)]">
-            Task 9 dry-run engine
+            Validation & apply workflow
           </div>
           <CardTitle className="mt-0.5">{recommendation.title}</CardTitle>
         </div>
-        <Badge variant="neutral">Preview only</Badge>
+        <Badge variant="neutral">{isApplicableOp ? "Dry-run first" : "Review only"}</Badge>
       </CardHeader>
 
       <CardContent className="space-y-4 text-[13px]">
@@ -79,27 +112,95 @@ function ValidationHistoryPanel({
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={onValidate} disabled={isValidating}>
+          <Button
+            onClick={() => {
+              setConfirmingApply(false);
+              onValidate();
+            }}
+            disabled={isValidating || isApplying || !isLatestVersion}
+          >
             <ShieldCheck className="h-4 w-4" strokeWidth={1.5} />
             <span>{isValidating ? "Validating impact..." : "Validate impact"}</span>
           </Button>
 
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span>
-                  <Button variant="secondary" disabled className="gap-1.5">
-                    <Lock className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    <span>Apply transformation</span>
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                Apply is intentionally disabled: recommendations are preview-only until backend Task 12 adds immutable version materialization.
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          {canApply ? (
+            <Button
+              variant="secondary"
+              disabled={isApplying}
+              onClick={() => setConfirmingApply(true)}
+            >
+              <span>{isApplying ? "Applying..." : "Apply transformation"}</span>
+            </Button>
+          ) : (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <Button variant="secondary" disabled className="gap-1.5">
+                      <Lock className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      <span>Apply transformation</span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{disabledReason}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
         </div>
+
+        {confirmingApply && canApply && (
+          <div className="rounded-[var(--radius-control)] border border-[#bfdbfe] bg-[var(--accent-subtle)] p-3 space-y-2.5">
+            <div className="text-[12px] font-medium text-[var(--text-primary)]">
+              Confirm transformation
+            </div>
+            <p className="text-[12px] text-[var(--text-secondary)]">
+              This will materialize a new immutable dataset version without mutating the source file.
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                disabled={isApplying}
+                onClick={() => {
+                  setConfirmingApply(false);
+                  onApply();
+                }}
+              >
+                {isApplying ? "Creating version..." : "Confirm apply"}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={isApplying}
+                onClick={() => setConfirmingApply(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {applyResult && applyResult.recommendation_id === recommendation.recommendation_id && (
+          <div className="rounded-[var(--radius-control)] border border-[#bbf7d0] bg-[var(--status-success-bg)] p-3 space-y-2 text-[12px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium text-[var(--status-success)]">
+                Created v{applyResult.version.version_number}
+              </span>
+              <span className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                {formatNumber(applyResult.version.row_count)} rows ·{" "}
+                {applyResult.version.column_count} cols
+              </span>
+            </div>
+            {onOpenVersions && (
+              <button
+                type="button"
+                onClick={onOpenVersions}
+                className="font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+              >
+                Compare versions & drift
+              </button>
+            )}
+          </div>
+        )}
 
         {validationsQuery.isLoading ? (
           <p className="text-[12px] text-[var(--text-muted)]">
@@ -169,11 +270,14 @@ function ValidationHistoryPanel({
 
 export default function RecommendationsTab({
   datasetId,
+  latestVersionId,
+  isLatestVersion = true,
   detectionsReady,
   onInspectFinding,
+  onOpenVersions,
 }: RecommendationsTabProps) {
   const recsQuery = useRecommendations(datasetId);
-  const { runRecommendations, validateRecommendation } =
+  const { runRecommendations, validateRecommendation, applyRecommendation } =
     useDatasetMutations(datasetId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -216,7 +320,7 @@ export default function RecommendationsTab({
           }
           description={
             detectionsReady
-              ? "Run Quanta's deterministic rule engine to generate prioritized, preview-only remediation actions."
+              ? "Run Quanta's deterministic rule engine to generate prioritized remediation actions."
               : "Run detectors first on the Findings tab before generating recommendations."
           }
           actionLabel={detectionsReady ? "Generate recommendations" : undefined}
@@ -231,11 +335,7 @@ export default function RecommendationsTab({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="text-[13px] text-[var(--text-secondary)]">
-          Ordered by priority & severity. All operations are{" "}
-          <strong className="font-medium text-[var(--text-primary)]">
-            preview-only
-          </strong>{" "}
-          and never mutate the source dataset.
+          Ordered by priority & severity. Validate impact before applying to create a new immutable version.
         </div>
         <Button
           variant="secondary"
@@ -260,6 +360,12 @@ export default function RecommendationsTab({
         <ErrorBanner
           error={validateRecommendation.error}
           title="Validation preview failed"
+        />
+      )}
+      {applyRecommendation.isError && (
+        <ErrorBanner
+          error={applyRecommendation.error}
+          title="Apply transformation failed"
         />
       )}
 
@@ -329,11 +435,22 @@ export default function RecommendationsTab({
           {active && (
             <ValidationHistoryPanel
               datasetId={datasetId}
+              latestVersionId={latestVersionId}
+              isLatestVersion={isLatestVersion}
               recommendation={active}
               onValidate={() =>
                 validateRecommendation.mutate(active.recommendation_id)
               }
               isValidating={validateRecommendation.isPending}
+              onApply={() =>
+                applyRecommendation.mutate({
+                  recommendationId: active.recommendation_id,
+                  expectedVersionId: latestVersionId,
+                })
+              }
+              isApplying={applyRecommendation.isPending}
+              applyResult={applyRecommendation.data}
+              onOpenVersions={onOpenVersions}
             />
           )}
         </div>

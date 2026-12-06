@@ -379,6 +379,33 @@ describe("RecommendationsTab preview-only guardrail", () => {
         return new Response(JSON.stringify(created), { status: 201 });
       }
 
+      if (url.endsWith("/apply") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            recommendation_id: "rec-1",
+            validation_id: "val-1",
+            dataset_id: "ds-1",
+            previous_version_id: "ver-1",
+            operation_kind: "drop_column",
+            version: {
+              id: "ver-2",
+              version_number: 2,
+              format: "csv",
+              status: "stored",
+              original_filename: "people.csv",
+              media_type: "text/csv",
+              size_bytes: 128,
+              row_count: 10,
+              column_count: 2,
+              content_sha256: "abc123",
+              created_at: "2026-07-30T12:05:00Z",
+              columns: [],
+            },
+          }),
+          { status: 201 },
+        );
+      }
+
       return new Response(
         JSON.stringify({
           items: persistedValidations,
@@ -396,6 +423,8 @@ describe("RecommendationsTab preview-only guardrail", () => {
     renderWithQuery(
       <RecommendationsTab
         datasetId="ds-1"
+        latestVersionId="ver-1"
+        isLatestVersion={true}
         detectionsReady={true}
         onInspectFinding={() => {}}
       />,
@@ -405,16 +434,24 @@ describe("RecommendationsTab preview-only guardrail", () => {
       expect(screen.getAllByText("Drop sparse column email").length).toBeGreaterThan(0);
     });
 
-    const applyBtn = screen.getByRole("button", { name: /Apply transformation/i });
-    expect(applyBtn).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Apply transformation/i })).toBeDisabled();
 
-    const validateBtn = screen.getByRole("button", { name: /Validate impact/i });
-    await user.click(validateBtn);
+    await user.click(screen.getByRole("button", { name: /Validate impact/i }));
 
     await waitFor(() => {
       expect(
         screen.getByText("1 column would be removed; 0 unexpected side effects."),
       ).toBeInTheDocument();
+    });
+
+    const enabledApplyBtn = screen.getByRole("button", { name: /Apply transformation/i });
+    expect(enabledApplyBtn).toBeEnabled();
+
+    await user.click(enabledApplyBtn);
+    await user.click(screen.getByRole("button", { name: /Confirm apply/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Created v2")).toBeInTheDocument();
     });
   });
 });
