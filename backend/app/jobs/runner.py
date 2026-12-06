@@ -1,15 +1,4 @@
-"""Job execution dispatcher.
-
-The runner maps a ``JobKind`` to one of the existing service methods and produces a ``(status, result, error)`` tuple.
-It is **synchronous** in Task 10: the request handler runs the
-pipeline inline and persists the outcome. The hardening
-task may introduce a real worker, but keeps
-the implementation boring and deterministic.
-
-The runner never mutates the original file. It consumes the
-immutable upstream rows and lets the wrapped services
-persist their own immutable rows in their own single transactions.
-"""
+"""Synchronous job dispatcher mapping JobKind values to pipeline services."""
 
 from __future__ import annotations
 

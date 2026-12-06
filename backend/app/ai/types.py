@@ -21,7 +21,7 @@ class HypothesisCategory(StrEnum):
     """Coarse categories used to bucket the LLM's hypotheses.
 
  These are intentionally limited so the API and the persistence
- layer can stay simple. A later task may add more nuanced labels.
+ layer can stay simple.
  """
 
     SCHEMA_DRIFT = "schema_drift"

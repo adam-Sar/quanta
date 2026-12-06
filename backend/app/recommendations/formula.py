@@ -66,9 +66,7 @@ from app.scoring.formula import (
 )
 from app.scoring.types import FindingConfidence
 
-# Severity weight table used to derive ``priority``. Mirrors the Task 5
-# scoring weights so the priority signal stays consistent with the
-# existing 0-100 score.
+# Severity weight table used to derive priority consistently with score weights.
 SEVERITY_WEIGHTS: Final[dict[RecommendationSeverity, int]] = {
     RecommendationSeverity.CRITICAL: 100,
     RecommendationSeverity.HIGH: 75,

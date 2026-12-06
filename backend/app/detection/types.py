@@ -24,7 +24,7 @@ class FindingKind(StrEnum):
 
 
 class FindingSeverity(StrEnum):
-    """Deterministic severity band. AI severity is a later task."""
+    """Severity level for a finding."""
 
     INFO = "info"
     LOW = "low"

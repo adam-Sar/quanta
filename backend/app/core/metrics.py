@@ -1,11 +1,4 @@
-"""In-process request metrics.
-
-A bounded ring buffer of per-request observations (path, status, method,
-duration). The buffer is small, thread-safe, and intended for the
-``GET /metrics`` route plus unit tests; it is not a long-term metrics
-pipeline (a future task may add Prometheus / OpenTelemetry without
-changing the public contract).
-"""
+"""In-process request metrics ring buffer for GET /metrics."""
 
 from __future__ import annotations
 

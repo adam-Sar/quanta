@@ -82,11 +82,7 @@ def detection_confidence(value: float, threshold: float) -> float:
     return _clamp01((value - safe_threshold) / safe_threshold)
 
 
-# Kind-specific heuristics for ``data_error_confidence``. These are
-# conservative defaults that err on the side of "more evidence
-# required" rather than over-claiming errors. A later task may swap
-# them for evidence-backed ratios (for example ``null_count /
-# non_null_count``).
+# Conservative defaults for data_error_confidence.
 def data_error_confidence(kind: FindingKind, value: float) -> float:
     """Confidence that the anomaly is an actual data error.
 

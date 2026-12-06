@@ -86,9 +86,7 @@ class DatasetProfile(Base):
 
 
 class ColumnProfile(Base):
-    """Per-column profile metrics. Values are stored as JSONB for
- forward compatibility with the Task 4+ detection engine.
- """
+    """Per-column profile metrics stored as JSONB."""
 
     __tablename__ = "column_profiles"
     __table_args__ = (

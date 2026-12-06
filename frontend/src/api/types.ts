@@ -1,5 +1,5 @@
 /**
- * Public API contracts matching backend/app/schemas/*.py (Tasks 1-11).
+ * Public API contracts matching backend/app/schemas/*.py.
  */
 
 export interface Pagination {

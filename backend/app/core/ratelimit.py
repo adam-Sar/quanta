@@ -1,16 +1,4 @@
-"""In-memory sliding-window rate limiter.
-
-A bounded, thread-safe counter keyed by ``(client_key, scope)`` that
-enforces a max number of calls inside a rolling time window. The
-limiter is in-process only and resets when the process restarts; this
-is sufficient for the local-development and single-node deployment
-shapes documented in ``backend.md``. A future task may replace this
-with a Redis-backed implementation without changing the call site.
-
-The limiter avoids any clock math beyond
-``time.monotonic_ns`` so it is unaffected by wall-clock skew and
-survives system suspend cleanly.
-"""
+"""Thread-safe in-memory sliding-window rate limiter keyed by (client_key, scope)."""
 
 from __future__ import annotations
 

@@ -16,7 +16,7 @@ from app.ai.types import HypothesisCategory
 
 # Maximum payload size in characters; the service truncates any
 # single field that would push the prompt past this budget. The
-# default is intentionally conservative; a later task may tune it.
+
 DEFAULT_PROMPT_CHAR_BUDGET: int = 8_000
 
 

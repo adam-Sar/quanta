@@ -32,22 +32,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title=runtime_settings.app_name,
         version=runtime_settings.app_version,
         description=(
-            "Backend API for deterministic data reliability analysis and safe, "
-            "AI-assisted interpretation. Task 2 adds dataset ingestion; Task 3 "
-            "adds deterministic dataset profiling over the original file; Task 4 "
-            "adds threshold-driven detection findings bound to the latest profile; "
-            "Task 5 adds an explainable, decomposable quality score with two "
-            "confidence concepts; Task 6 adds deterministic history "
-            "comparisons and lineage between dataset versions; Task 7 adds "
-            "provider-independent AI reasoning over the latest detection batch. "
-            "Task 8 adds a deterministic recommendations rule engine that emits "
-            "structured, preview-only recommendations derived from the same "
-            "findings. Task 9 adds a deterministic validation preview engine that "
-            "consumes one recommendation, reads the source file, and persists the "
-            "projected impact without mutating anything. Task 10 adds a durable "
-            "analysis job resource that wraps the Task 2-9 operations as a "
-            "synchronous, queryable, auditable resource. Worker infrastructure "
-            "and hardening land in a later task."
+            "API for dataset ingestion, Polars profiling, anomaly detection, "
+            "quality scoring, version drift comparison, dry-run validation, "
+            "versioned fixes, and Gemini agent chat."
         ),
         debug=runtime_settings.debug,
         lifespan=lifespan,

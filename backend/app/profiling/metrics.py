@@ -1,19 +1,4 @@
-"""Streaming column metric aggregation.
-
-This module produces deterministic, task-3-only statistics:
-
-* null counts / rates
-* distinct counts / rates
-* numeric min / max / mean / median / stddev / sum
-* temporal min / max (string-ISO formatted)
-* string length min / max / mean
-* top values (sorted by count desc, then by string asc)
-* flagged sampling: "sampled" if the row count of the underlying frame
- exceeds the configured sample size, otherwise "full".
-
-Algorithms are simple, deterministic, and documented. DuckDB
-is not used. No distribution fitting, no ML, no skew/kurtosis in Task 3.
-"""
+"""Streaming column metric aggregation using Polars."""
 
 from __future__ import annotations
 

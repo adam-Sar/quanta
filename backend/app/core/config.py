@@ -74,11 +74,8 @@ class Settings(BaseSettings):
     history_score_delta_medium: float = Field(default=10.0, ge=0.0, le=100.0)
     history_score_delta_high: float = Field(default=20.0, ge=0.0, le=100.0)
 
-    # AI reasoning settings. The default is the offline noop
-    # provider so tests and offline runs stay fast and deterministic.
-    # ai_formula_version is persisted on every interpretation row for
-    # audit. ai_max_findings_per_request bounds the prompt; real provider
-    
+    # AI reasoning settings. Defaults to the offline noop provider when no
+    # key is configured. ai_formula_version is persisted on every row.
     ai_formula_version: str = Field(default="task7-1.0", min_length=1, max_length=64)
     ai_max_findings_per_request: int = Field(default=20, ge=1, le=200)
     ai_prompt_char_budget: int = Field(default=8_000, ge=256, le=131_072)
@@ -100,23 +97,12 @@ class Settings(BaseSettings):
         default="task9-1.0", min_length=1, max_length=64
     )
 
-    # jobs settings. The jobs layer is the durable wrapper
-    # around the analysis operations; the formula version is
-    # persisted on every ``Job`` row so a future task can audit
-    # persisted rows against the active dispatcher.
+    # Job formula version persisted on every Job row for audit.
     job_formula_version: str = Field(
         default="task10-1.0", min_length=1, max_length=64
     )
 
-    # hardening settings. The rate limiter and request-budget
-    # guard are operator-facing knobs. ``rate_limit_capacity`` requests
-    # per ``rate_limit_window_seconds`` are allowed per
-    # ``(client_key, scope)``; ``request_budget_ms`` is the soft wall
-    # at which the request-time middleware records a warning (and may
-    # be promoted to a 504 in a future task). ``max_request_bytes``
-    # bounds the request body for routes that opt in (dataset and
-    # jobs ingestion); the existing ``max_upload_size_mb`` already
-    # bounds the streaming upload path.
+    # Rate limiter, soft request-time warning budget, and request body limit.
     rate_limit_capacity: int = Field(default=120, ge=1, le=10_000)
     rate_limit_window_seconds: float = Field(default=60.0, ge=0.1, le=3_600.0)
     request_budget_ms: int = Field(default=15_000, ge=100, le=600_000)

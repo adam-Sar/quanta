@@ -54,11 +54,7 @@ class RecommendationSeverity(StrEnum):
 
 
 class OperationKind(StrEnum):
-    """The constrained operation a recommendation proposes.
-
- All operations are **preview-only** in Task 8. They never mutate
- the original file or the database. The apply step lands in Task 9.
- """
+    """The constrained operation a recommendation proposes."""
 
     IMPUTE_MISSING = "impute_missing"
     DROP_COLUMN = "drop_column"

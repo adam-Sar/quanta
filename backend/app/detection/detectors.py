@@ -1,13 +1,4 @@
-"""Deterministic detectors built on the immutable profile artifacts.
-
-Each detector receives the in-memory profile result (or a set of
-column profile results) and returns a tuple of Finding objects.
-
-The detectors are intentionally simple and threshold-driven. They do
-not fit statistical distributions, do not use ML, and do not call into
-the LLM. AI, scoring aggregation, and history comparison live in
-later tasks.
-"""
+"""Threshold-driven quality detectors over profile metrics."""
 
 from __future__ import annotations
 
@@ -183,12 +174,7 @@ def duplicates_detector(
 def invalid_values_detector(
     columns: Iterable[ColumnProfileResult],
 ) -> DetectorResult:
-    """Flag string columns whose top values include obvious sentinels.
-
- We use a small, opinionated set of placeholder values that should
- not appear in clean data. This is intentionally simple; richer
- type-aware validation lives in later tasks.
- """
+    """Flag string columns whose top values include obvious sentinels."""
 
     sentinels = {"", "n/a", "na", "null", "none", "undefined", "-"}
     findings: list[Finding] = []
@@ -228,13 +214,7 @@ def invalid_values_detector(
 def outlier_detector(
     columns: Iterable[ColumnProfileResult],
 ) -> DetectorResult:
-    """Flag numeric columns where the mean is far from the median.
-
- We use a robust mean-vs-median ratio. A large absolute difference
- suggests heavy tails or mistakes in the data. The detector is
-
- for Task 4.
- """
+    """Flag numeric columns where the mean is far from the median."""
 
     findings: list[Finding] = []
     for column in columns:

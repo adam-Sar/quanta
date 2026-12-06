@@ -1,7 +1,1 @@
-"""Profiling domain package.
-
-introduces deterministic dataset and column profiles computed from
-the original on-disk upload. All numeric metrics are produced by
-``profile.metrics`` and persisted by ``ProfilingService``. AI, detection,
-recommendation, and validation are not implemented in Task 3.
-"""
+"""Dataset and column profiling over stored CSV and Parquet files."""
