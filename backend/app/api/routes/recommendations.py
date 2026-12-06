@@ -6,13 +6,17 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Body, Depends, Query, status
 
+from app.api.routes.datasets import _to_version_response
 from app.db.models.recommendation import Recommendation
+from app.recommendations.apply import RecommendationApplyService
 from app.recommendations.service import RecommendationService
 from app.schemas.common import ErrorResponse
 from app.schemas.datasets import Pagination
 from app.schemas.recommendations import (
+    ApplyRecommendationRequest,
+    ApplyRecommendationResponse,
     RecommendationListResponse,
     RecommendationOperationResponse,
     RecommendationResponse,
@@ -156,6 +160,48 @@ def list_dataset_recommendations(
     return RecommendationListResponse(
         items=[_to_response(row) for row in items],
         pagination=_pagination(page, page_size, total_items),
+    )
+
+
+@router.post(
+    "/{dataset_id}/recommendations/{recommendation_id}/apply",
+    response_model=ApplyRecommendationResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        404: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
+    },
+    summary="Apply a validated recommendation to create a new immutable dataset version",
+    operation_id="apply_dataset_recommendation",
+)
+def apply_dataset_recommendation(
+    dataset_id: UUID,
+    recommendation_id: UUID,
+    service: Annotated[
+        RecommendationApplyService,
+        Depends(
+            __import__(
+                "app.api.dependencies", fromlist=["get_recommendation_apply_service"]
+            ).get_recommendation_apply_service
+        ),
+    ],
+    payload: Annotated[ApplyRecommendationRequest | None, Body()] = None,
+) -> ApplyRecommendationResponse:
+    """Execute a validated recommendation and persist a new dataset version."""
+
+    outcome = service.apply(
+        dataset_id=dataset_id,
+        recommendation_id=recommendation_id,
+        expected_version_id=payload.expected_version_id if payload is not None else None,
+    )
+    return ApplyRecommendationResponse(
+        recommendation_id=outcome.recommendation_id,
+        validation_id=outcome.validation_id,
+        dataset_id=outcome.dataset_id,
+        previous_version_id=outcome.previous_version_id,
+        operation_kind=outcome.operation_kind,  # type: ignore[arg-type]
+        version=_to_version_response(outcome.version),
     )
 
 

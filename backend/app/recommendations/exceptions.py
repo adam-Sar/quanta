@@ -46,9 +46,22 @@ class InvalidRecommendationStateError(RecommendationError):
         )
 
 
+class RecommendationNotValidatedError(RecommendationError):
+    """Raised when applying a recommendation without a valid current-version preview."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(
+            code="recommendation_not_validated",
+            message="Recommendation must pass validation on the current version before apply.",
+            status_code=HTTPStatus.CONFLICT,
+            details={"reason": reason},
+        )
+
+
 __all__ = [
     "InvalidRecommendationStateError",
     "RecommendationError",
     "RecommendationNotFoundError",
+    "RecommendationNotValidatedError",
     "RecommendationsNotAvailableError",
 ]

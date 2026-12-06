@@ -15,15 +15,22 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.dependencies import (
     get_dataset_service,
+    get_detection_service,
+    get_profiling_service,
+    get_recommendation_apply_service,
     get_recommendation_service,
+    get_validation_service,
 )
 from app.db.base import Base
 from app.db.repositories.ai_interpretations import AIInterpretationRepository
 from app.db.repositories.datasets import DatasetRepository
 from app.db.repositories.findings import FindingRepository
+from app.db.repositories.profiles import ProfileRepository
 from app.db.repositories.quality_scores import QualityScoreRepository
 from app.db.repositories.recommendations import RecommendationRepository
+from app.db.repositories.validations import ValidationRepository
 from app.db.session import get_db
+from app.detection.service import DetectionService
 from app.ingestion.readers import (
     CsvMetadataReader,
     MetadataReaderRegistry,
@@ -31,9 +38,13 @@ from app.ingestion.readers import (
 )
 from app.ingestion.types import DatasetFormat
 from app.ingestion.validators import DatasetFileValidator
+from app.profiling.metrics import DatasetProfiler
+from app.profiling.service import ProfilingService
+from app.recommendations.apply import RecommendationApplyService
 from app.recommendations.service import RecommendationService
 from app.services.dataset_service import DatasetService
 from app.storage.files import LocalFileStorage
+from app.validation.service import ValidationService
 
 
 def _create_sqlite_engine() -> tuple[Engine, sessionmaker[Session]]:
@@ -90,9 +101,64 @@ def recommendations_environment(application: FastAPI) -> Iterator[None]:
             settings=settings,
         )
 
+    def _profiling_service() -> ProfilingService:
+        session = factory()
+        profiler = DatasetProfiler(
+            sample_size=settings.profile_default_sample_rows,
+            csv_infer_length=settings.csv_infer_schema_length,
+            top_values_limit=settings.profile_top_values_limit,
+        )
+        return ProfilingService(
+            session=session,
+            repository=ProfileRepository(session),
+            storage=storage,
+            profiler=profiler,
+            settings=settings,
+        )
+
+    def _detection_service() -> DetectionService:
+        session = factory()
+        return DetectionService(
+            session=session,
+            repository=FindingRepository(session),
+            profile_repository=ProfileRepository(session),
+            settings=settings,
+        )
+
+    def _validation_service() -> ValidationService:
+        session = factory()
+        return ValidationService(
+            session=session,
+            repository=ValidationRepository(session),
+            recommendation_repository=RecommendationRepository(session),
+            recommendation_service=_recommendation_service(),
+            storage=storage,
+            settings=settings,
+        )
+
+    def _apply_service() -> RecommendationApplyService:
+        session = factory()
+        readers = MetadataReaderRegistry(
+            {
+                DatasetFormat.CSV: CsvMetadataReader(10_000),
+                DatasetFormat.PARQUET: ParquetMetadataReader(),
+            }
+        )
+        return RecommendationApplyService(
+            session=session,
+            recommendation_repository=RecommendationRepository(session),
+            storage=storage,
+            readers=readers,
+            settings=settings,
+        )
+
     application.dependency_overrides[get_db] = _db
     application.dependency_overrides[get_dataset_service] = _dataset_service
+    application.dependency_overrides[get_profiling_service] = _profiling_service
+    application.dependency_overrides[get_detection_service] = _detection_service
     application.dependency_overrides[get_recommendation_service] = _recommendation_service
+    application.dependency_overrides[get_validation_service] = _validation_service
+    application.dependency_overrides[get_recommendation_apply_service] = _apply_service
     yield
     application.dependency_overrides.clear()
 
@@ -194,3 +260,59 @@ def test_openapi_documents_recommendation_endpoints(
         paths["/datasets/{dataset_id}/recommendations"]["get"]["operationId"]
         == "list_dataset_recommendations"
     )
+    assert (
+        paths["/datasets/{dataset_id}/recommendations/{recommendation_id}/apply"][
+            "post"
+        ]["operationId"]
+        == "apply_dataset_recommendation"
+    )
+
+
+def test_apply_recommendation_requires_validation_and_creates_new_version(
+    application: FastAPI,
+    client: TestClient,
+    recommendations_environment: None,
+) -> None:
+    csv_data = (
+        "id,sparse\n"
+        "1,\n"
+        "2,\n"
+        "3,\n"
+        "4,\n"
+        "5,\n"
+        "6,ok\n"
+    )
+    dataset_id = _create_dataset(client, name="people_sparse", csv=csv_data)
+    assert client.post(f"/datasets/{dataset_id}/profile").status_code == 201
+    assert client.post(f"/datasets/{dataset_id}/detections").status_code == 201
+    rec_resp = client.post(f"/datasets/{dataset_id}/recommendations")
+    assert rec_resp.status_code == 201
+    drop_rec = next(
+        item
+        for item in rec_resp.json()
+        if item["operation"]["kind"] == "drop_column"
+    )
+    rec_id = drop_rec["recommendation_id"]
+
+    # Unvalidated apply must be rejected with 409.
+    unvalidated = client.post(f"/datasets/{dataset_id}/recommendations/{rec_id}/apply")
+    assert unvalidated.status_code == 409
+    assert unvalidated.json()["error"]["code"] == "recommendation_not_validated"
+
+    # Validate first, then apply to materialize v2.
+    val_resp = client.post(f"/datasets/{dataset_id}/recommendations/{rec_id}/validate")
+    assert val_resp.status_code == 201
+    assert val_resp.json()["status"] == "valid"
+
+    apply_resp = client.post(f"/datasets/{dataset_id}/recommendations/{rec_id}/apply")
+    assert apply_resp.status_code == 201, apply_resp.text
+    body = apply_resp.json()
+    assert body["recommendation_id"] == rec_id
+    assert body["operation_kind"] == "drop_column"
+    assert body["version"]["version_number"] == 2
+    assert body["version"]["column_count"] == 1
+    assert [c["name"] for c in body["version"]["columns"]] == ["id"]
+
+    # Subsequent version comparison works organically between v1 and v2.
+    versions = client.get(f"/datasets/{dataset_id}/versions").json()["items"]
+    assert [v["version_number"] for v in versions] == [2, 1]

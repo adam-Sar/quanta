@@ -28,6 +28,7 @@ from app.ingestion.validators import DatasetFileValidator
 from app.jobs.service import JobService
 from app.profiling.metrics import DatasetProfiler
 from app.profiling.service import ProfilingService
+from app.recommendations.apply import RecommendationApplyService
 from app.recommendations.service import RecommendationService
 from app.scoring.service import ScoringService
 from app.services.dataset_service import DatasetService
@@ -142,6 +143,27 @@ def get_recommendation_service(
         finding_repository=FindingRepository(session),
         score_repository=QualityScoreRepository(session),
         interpretation_repository=AIInterpretationRepository(session),
+        settings=settings,
+    )
+
+
+def get_recommendation_apply_service(
+    session: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> RecommendationApplyService:
+    """Compose the deterministic recommendation apply service."""
+
+    readers = MetadataReaderRegistry(
+        {
+            DatasetFormat.CSV: CsvMetadataReader(settings.csv_infer_schema_length),
+            DatasetFormat.PARQUET: ParquetMetadataReader(),
+        }
+    )
+    return RecommendationApplyService(
+        session=session,
+        recommendation_repository=RecommendationRepository(session),
+        storage=LocalFileStorage(settings.storage_path),
+        readers=readers,
         settings=settings,
     )
 

@@ -8,7 +8,7 @@ from uuid import UUID
 from pydantic import Field
 
 from app.schemas.common import ApiModel
-from app.schemas.datasets import Pagination
+from app.schemas.datasets import DatasetVersionResponse, Pagination
 
 RecommendationKindLiteral = Literal[
     "data_quality_fix",
@@ -62,7 +62,22 @@ class RecommendationListResponse(ApiModel):
     pagination: Pagination
 
 
+class ApplyRecommendationRequest(ApiModel):
+    expected_version_id: UUID | None = None
+
+
+class ApplyRecommendationResponse(ApiModel):
+    recommendation_id: UUID
+    validation_id: UUID
+    dataset_id: UUID
+    previous_version_id: UUID
+    operation_kind: OperationKindLiteral
+    version: DatasetVersionResponse
+
+
 __all__ = [
+    "ApplyRecommendationRequest",
+    "ApplyRecommendationResponse",
     "OperationKindLiteral",
     "RecommendationKindLiteral",
     "RecommendationListResponse",
