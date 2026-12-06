@@ -128,6 +128,8 @@ def _top_values(
 
 
 def _numeric_stats(series: pl.Series) -> NumericColumnStats:
+    if not _is_numeric(series.dtype):
+        return NumericColumnStats()
     cleaned = series.drop_nulls()
     if cleaned.len() == 0:
         return NumericColumnStats()
@@ -139,6 +141,10 @@ def _numeric_stats(series: pl.Series) -> NumericColumnStats:
         std_raw = cast("float | None", cleaned.std())
         std_deviation = float(std_raw) if cleaned.len() > 1 and std_raw is not None else 0.0
         sum_value = float(cast("float | int", cleaned.sum()))
+        p01_raw = cleaned.quantile(0.01)
+        p99_raw = cleaned.quantile(0.99)
+        p01_value = float(cast("float | int", p01_raw)) if p01_raw is not None else None
+        p99_value = float(cast("float | int", p99_raw)) if p99_raw is not None else None
     except Exception:  # pragma: no cover - defensive
         return NumericColumnStats()
     return NumericColumnStats(
@@ -148,6 +154,8 @@ def _numeric_stats(series: pl.Series) -> NumericColumnStats:
         median_value=median_value,
         std_deviation=std_deviation,
         sum_value=sum_value,
+        p01_value=p01_value,
+        p99_value=p99_value,
     )
 
 
@@ -218,7 +226,7 @@ def _column_metrics(
 def _result_to_metrics(result: ColumnProfileResult) -> dict[str, Any]:
     """Flatten a column result into a JSONB-safe dict for storage."""
 
-    return {
+    payload: dict[str, Any] = {
         "physical_type": result.physical_type,
         "sample_size": result.sample_size,
         "non_null_count": result.non_null_count,
@@ -237,6 +245,8 @@ def _result_to_metrics(result: ColumnProfileResult) -> dict[str, Any]:
             "median": _jsonable(result.numeric.median_value),
             "std": _jsonable(result.numeric.std_deviation),
             "sum": _jsonable(result.numeric.sum_value),
+            "p01": _jsonable(result.numeric.p01_value),
+            "p99": _jsonable(result.numeric.p99_value),
         },
         "temporal": {
             "min": result.temporal.min_value,
@@ -248,6 +258,9 @@ def _result_to_metrics(result: ColumnProfileResult) -> dict[str, Any]:
             "mean": _jsonable(result.string_length.mean_length),
         },
     }
+    if "exact_row_duplicates" in result.extra:
+        payload["exact_row_duplicates"] = result.extra["exact_row_duplicates"]
+    return payload
 
 
 class _PolarsFrameBuilder:
@@ -324,10 +337,29 @@ class DatasetProfiler(DatasetMetadataReader):
         )
         frame, _total, sampled = builder.build(dataset_format, path)
         sample_size = frame.height
+        exact_duplicate_count = max(sample_size - int(frame.n_unique()), 0) if sample_size > 0 else 0
         columns: list[ColumnProfileResult] = []
         for ordinal, name in enumerate(frame.columns, start=1):
             series = frame.get_column(name)
-            columns.append(_column_metrics(series, ordinal, top_values_limit=self.top_values_limit))
+            col_result = _column_metrics(series, ordinal, top_values_limit=self.top_values_limit)
+            if ordinal == 1:
+                col_result = ColumnProfileResult(
+                    name=col_result.name,
+                    ordinal_position=col_result.ordinal_position,
+                    physical_type=col_result.physical_type,
+                    non_null_count=col_result.non_null_count,
+                    null_count=col_result.null_count,
+                    null_rate=col_result.null_rate,
+                    distinct_count=col_result.distinct_count,
+                    distinct_rate=col_result.distinct_rate,
+                    sample_size=col_result.sample_size,
+                    top_values=col_result.top_values,
+                    numeric=col_result.numeric,
+                    temporal=col_result.temporal,
+                    string_length=col_result.string_length,
+                    extra={"exact_row_duplicates": exact_duplicate_count},
+                )
+            columns.append(col_result)
         completed_at = datetime.now(UTC)
         duration_ms = int((time.perf_counter() - started) * 1000)
         return DatasetProfileResult(
@@ -339,6 +371,7 @@ class DatasetProfiler(DatasetMetadataReader):
             completed_at=_iso(completed_at) or "",
             duration_ms=duration_ms,
             columns=tuple(columns),
+            exact_duplicate_count=exact_duplicate_count,
         )
 
 

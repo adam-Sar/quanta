@@ -136,12 +136,14 @@ def _confidence(finding: Finding) -> FindingConfidence:
 
 
 def _impute_strategy(finding: Finding) -> str:
-    """Pick an imputation strategy from the finding's metric column.
+    """Pick an imputation strategy from column details or finding metric.
 
-    Falls back to ``mode`` so the recommendation is always safe; mode
-    imputation never produces out-of-range values.
+    Falls back to ``mode`` when column type is non-numeric or unknown.
     """
 
+    physical_type = str(finding.details.get("physical_type") or "").lower()
+    if any(tok in physical_type for tok in ("int", "float", "decimal")):
+        return "median"
     metric = (finding.metric or "").lower()
     if metric in _NUMERIC_METRICS:
         return "mean"
@@ -284,6 +286,8 @@ def _build_outlier_recommendation(
     severity = _recommendation_severity_for(finding)
     column = finding.column_name or "<dataset>"
     if severity in OUTLIER_CAP_SEVERITIES:
+        raw_upper = finding.details.get("p99") or finding.details.get("max_value")
+        cap_value = float(raw_upper) if raw_upper is not None else float(finding.threshold)
         return Recommendation(
             kind=RecommendationKind.OUTLIER_TREATMENT,
             severity=severity,
@@ -291,7 +295,7 @@ def _build_outlier_recommendation(
             rationale=(
                 f"Column '{column}' has an outlier signal of {finding.value:.4f}, above "
                 f"the configured threshold ({finding.threshold:.4f}). Cap values beyond "
-                f"the threshold to reduce variance while preserving row coverage."
+                f"{cap_value} to reduce extreme tail variance while preserving rows."
             ),
             affected_columns=(column,),
             supporting_finding_ids=_supporting_ids(finding),
@@ -301,7 +305,7 @@ def _build_outlier_recommendation(
             priority=priority,
             operation=RecommendationOperation(
                 kind=OperationKind.CAP_OUTLIERS,
-                params={"column": column, "threshold": float(finding.threshold)},
+                params={"column": column, "upper": cap_value, "threshold": cap_value},
             ),
         )
     return Recommendation(
@@ -331,6 +335,33 @@ def _build_cardinality_recommendation(
 ) -> Recommendation:
     severity = _recommendation_severity_for(finding)
     column = finding.column_name or "<dataset>"
+    distinct_count = finding.details.get("distinct_count")
+    non_null_count = finding.details.get("non_null_count")
+    is_near_unique = (
+        isinstance(distinct_count, (int, float))
+        and isinstance(non_null_count, (int, float))
+        and non_null_count > 0
+        and (distinct_count / non_null_count) >= 0.8
+    )
+    if is_near_unique:
+        return Recommendation(
+            kind=RecommendationKind.CARDINALITY_REDUCTION,
+            severity=severity,
+            title=f"Review unique / identifier column '{column}'",
+            rationale=(
+                f"Column '{column}' has mostly unique values ({int(distinct_count)}/"
+                f"{int(non_null_count)}). Verify whether it is an identifier or lookup key "
+                "before grouping values."
+            ),
+            affected_columns=(column,),
+            supporting_finding_ids=_supporting_ids(finding),
+            confidence=round(confidence.detection_confidence * confidence.data_error_confidence, 4),
+            priority=priority,
+            operation=RecommendationOperation(
+                kind=OperationKind.REVIEW,
+                params={"column": column, "reason": "high_cardinality_identifier_or_key"},
+            ),
+        )
     return Recommendation(
         kind=RecommendationKind.CARDINALITY_REDUCTION,
         severity=severity,

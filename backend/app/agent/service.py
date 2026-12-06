@@ -1,0 +1,296 @@
+"""Orchestration service for persistent LangGraph agent threads and audit runs."""
+
+from __future__ import annotations
+
+import logging
+from datetime import UTC, datetime
+from uuid import UUID
+
+from langchain_core.language_models.chat_models import BaseChatModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.agent.graph import build_gemini_chat_model, run_agent_chat_turn
+from app.agent.tools import (
+    AgentRunAccumulator,
+    build_agent_context_summary,
+    build_agent_tools,
+)
+from app.core.config import Settings
+from app.core.exceptions import ApplicationError
+from app.db.models.agent_thread import AgentMessage, AgentThread
+from app.db.models.dataset import Dataset, DatasetVersion
+from app.db.models.recommendation import Recommendation
+from app.recommendations.exceptions import RecommendationNotFoundError
+from app.services.exceptions import DatasetNotFoundError
+
+logger = logging.getLogger(__name__)
+
+
+class AgentThreadNotFoundError(ApplicationError):
+    def __init__(self, thread_id: UUID) -> None:
+        super().__init__(
+            code="agent_thread_not_found",
+            message="The requested conversation thread does not exist.",
+            status_code=404,
+            details={"thread_id": str(thread_id)},
+        )
+
+
+class AgentService:
+    """Manage persistent agent threads and dispatch LangGraph Gemini turns."""
+
+    def __init__(
+        self,
+        *,
+        session: Session,
+        settings: Settings,
+        chat_model_override: BaseChatModel | None = None,
+    ) -> None:
+        self.session = session
+        self.settings = settings
+        self._chat_model_override = chat_model_override
+
+    def _resolve_model(self) -> tuple[str, str, BaseChatModel | None]:
+        if self._chat_model_override is not None:
+            return ("test_fake", "fake-model", self._chat_model_override)
+        provider = self.settings.resolved_llm_provider
+        model_name = self.settings.llm_model or "gemini-2.5-flash"
+        api_key = self.settings.resolved_gemini_api_key
+        if provider == "gemini" and api_key:
+            return (
+                "gemini",
+                model_name,
+                build_gemini_chat_model(api_key=api_key, model_name=model_name),
+            )
+        return ("noop", model_name, None)
+
+    def create_thread(
+        self,
+        *,
+        dataset_id: UUID | None = None,
+        dataset_version_id: UUID | None = None,
+        focus_recommendation_id: UUID | None = None,
+        title: str | None = None,
+    ) -> AgentThread:
+        dataset: Dataset | None = None
+        if dataset_id is not None:
+            dataset = self.session.get(Dataset, dataset_id)
+            if dataset is None:
+                raise DatasetNotFoundError(dataset_id)
+            if dataset_version_id is None:
+                latest_v = self.session.scalar(
+                    select(DatasetVersion)
+                    .where(DatasetVersion.dataset_id == dataset_id)
+                    .order_by(DatasetVersion.version_number.desc())
+                    .limit(1)
+                )
+                if latest_v is not None:
+                    dataset_version_id = latest_v.id
+
+        focus_rec: Recommendation | None = None
+        if focus_recommendation_id is not None:
+            focus_rec = self.session.get(Recommendation, focus_recommendation_id)
+            if focus_rec is None:
+                raise RecommendationNotFoundError(focus_recommendation_id)
+
+        if not title:
+            if focus_rec is not None:
+                title = f"Review: {focus_rec.title}"[:255]
+            elif dataset is not None:
+                title = f"{dataset.name} assistant"[:255]
+            else:
+                title = "Workspace AI chat"
+
+        provider_name, model_name, _ = self._resolve_model()
+        thread = AgentThread(
+            dataset_id=dataset_id,
+            dataset_version_id=dataset_version_id,
+            focus_recommendation_id=focus_recommendation_id,
+            title=title,
+            provider_name=provider_name,
+            model_name=model_name,
+        )
+        self.session.add(thread)
+        self.session.commit()
+        return self.get_thread(thread.id)
+
+    def list_threads(
+        self,
+        *,
+        dataset_id: UUID | None = None,
+        limit: int = 50,
+    ) -> list[AgentThread]:
+        stmt = (
+            select(AgentThread)
+            .order_by(AgentThread.updated_at.desc(), AgentThread.id.desc())
+            .limit(limit)
+        )
+        if dataset_id is not None:
+            stmt = stmt.where(AgentThread.dataset_id == dataset_id)
+        return list(self.session.scalars(stmt).all())
+
+    def get_thread(self, thread_id: UUID) -> AgentThread:
+        stmt = (
+            select(AgentThread)
+            .where(AgentThread.id == thread_id)
+            .options(selectinload(AgentThread.messages))
+            .execution_options(populate_existing=True)
+        )
+        thread = self.session.scalar(stmt)
+        if thread is None:
+            raise AgentThreadNotFoundError(thread_id)
+        return thread
+
+    def send_message(
+        self,
+        thread_id: UUID,
+        *,
+        content: str,
+        dataset_id: UUID | None = None,
+        dataset_version_id: UUID | None = None,
+        focus_recommendation_id: UUID | None = None,
+    ) -> tuple[AgentThread, AgentMessage, AgentMessage, list[Recommendation]]:
+        thread = self.get_thread(thread_id)
+
+        if dataset_id is not None and thread.dataset_id != dataset_id:
+            if self.session.get(Dataset, dataset_id) is None:
+                raise DatasetNotFoundError(dataset_id)
+            thread.dataset_id = dataset_id
+            thread.dataset_version_id = dataset_version_id
+        if dataset_version_id is not None:
+            thread.dataset_version_id = dataset_version_id
+        if focus_recommendation_id is not None:
+            thread.focus_recommendation_id = focus_recommendation_id
+
+        history_messages = [
+            {"role": m.role, "content": m.content}
+            for m in thread.messages
+            if m.role in {"user", "assistant"}
+        ]
+
+        user_msg = AgentMessage(
+            thread_id=thread.id,
+            role="user",
+            content=content.strip(),
+            tool_events=[],
+            proposed_recommendation_ids=[],
+        )
+        self.session.add(user_msg)
+        self.session.flush()
+
+        acc = AgentRunAccumulator()
+        context_summary = build_agent_context_summary(
+            self.session,
+            dataset_id=thread.dataset_id,
+            version_id=thread.dataset_version_id,
+            focus_recommendation_id=thread.focus_recommendation_id,
+        )
+        tools = build_agent_tools(
+            session=self.session,
+            settings=self.settings,
+            default_dataset_id=thread.dataset_id,
+            default_version_id=thread.dataset_version_id,
+            focus_recommendation_id=thread.focus_recommendation_id,
+            acc=acc,
+        )
+        provider_name, model_name, chat_model = self._resolve_model()
+        reply_text = run_agent_chat_turn(
+            chat_model=chat_model,
+            tools=tools,
+            context_summary=context_summary,
+            history_messages=history_messages,
+            user_content=content.strip(),
+            max_tool_steps=self.settings.agent_max_tool_steps,
+            acc=acc,
+        )
+
+        assistant_msg = AgentMessage(
+            thread_id=thread.id,
+            role="assistant",
+            content=reply_text,
+            tool_events=acc.tool_events,
+            proposed_recommendation_ids=acc.proposed_recommendation_ids,
+            pending_action=acc.pending_action,
+        )
+        thread.provider_name = provider_name
+        thread.model_name = model_name
+        thread.updated_at = datetime.now(UTC)
+        self.session.add(assistant_msg)
+        self.session.commit()
+
+        updated_recs: list[Recommendation] = []
+        if acc.proposed_recommendation_ids:
+            uuids = [UUID(rid) for rid in acc.proposed_recommendation_ids]
+            updated_recs = list(
+                self.session.scalars(
+                    select(Recommendation).where(Recommendation.id.in_(uuids))
+                ).all()
+            )
+        refreshed = self.get_thread(thread.id)
+        return refreshed, user_msg, assistant_msg, updated_recs
+
+    def generate_recommendations_with_agent(
+        self,
+        *,
+        dataset_id: UUID,
+        version_id: UUID,
+    ) -> list[Recommendation]:
+        """Run a one-shot LangGraph audit turn to propose contextual recommendations."""
+
+        provider_name, model_name, chat_model = self._resolve_model()
+        if chat_model is None:
+            return []
+
+        acc = AgentRunAccumulator()
+        context_summary = build_agent_context_summary(
+            self.session,
+            dataset_id=dataset_id,
+            version_id=version_id,
+            focus_recommendation_id=None,
+        )
+        tools = build_agent_tools(
+            session=self.session,
+            settings=self.settings,
+            default_dataset_id=dataset_id,
+            default_version_id=version_id,
+            focus_recommendation_id=None,
+            acc=acc,
+        )
+        audit_prompt = (
+            "Audit the active dataset version using `sample_dataset_rows`, "
+            "`inspect_value_distribution`, and `column_quantiles` where needed. "
+            "Check for real semantic or structural data quality issues (nulls, duplicates, invalid formats, "
+            "sentinel strings, extreme outliers, whitespace/casing inconsistencies). Do NOT recommend collapsing "
+            "unique identifiers or lookup keys (such as currency codes/names, IDs, emails) into 'Other'. "
+            "Call `propose_recommendation` for each genuinely useful fix (up to 6)."
+        )
+        run_agent_chat_turn(
+            chat_model=chat_model,
+            tools=tools,
+            context_summary=context_summary,
+            history_messages=[],
+            user_content=audit_prompt,
+            max_tool_steps=self.settings.agent_max_tool_steps,
+            acc=acc,
+        )
+        if not acc.proposed_recommendation_ids:
+            return []
+        uuids = [UUID(rid) for rid in acc.proposed_recommendation_ids]
+        recs = list(
+            self.session.scalars(
+                select(Recommendation)
+                .where(Recommendation.id.in_(uuids))
+                .order_by(Recommendation.priority.desc())
+            ).all()
+        )
+        logger.info(
+            "agent_recommendation_audit_completed",
+            extra={
+                "dataset_id": str(dataset_id),
+                "provider": provider_name,
+                "model": model_name,
+                "count": len(recs),
+            },
+        )
+        return recs

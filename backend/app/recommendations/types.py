@@ -66,6 +66,10 @@ class OperationKind(StrEnum):
     CAP_OUTLIERS = "cap_outliers"
     CAST_TYPE = "cast_type"
     GROUP_RARE_CATEGORICAL = "group_rare_categorical"
+    REPLACE_VALUES = "replace_values"
+    NORMALIZE_TEXT = "normalize_text"
+    FILTER_ROWS = "filter_rows"
+    FILL_CONDITIONAL = "fill_conditional"
     REVIEW = "review"
 
 

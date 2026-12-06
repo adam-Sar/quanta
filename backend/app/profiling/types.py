@@ -32,6 +32,8 @@ class NumericColumnStats:
     median_value: float | None = None
     std_deviation: float | None = None
     sum_value: float | None = None
+    p01_value: float | None = None
+    p99_value: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +94,7 @@ class DatasetProfileResult:
     completed_at: str
     duration_ms: int
     columns: tuple[ColumnProfileResult, ...]
+    exact_duplicate_count: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +112,7 @@ class DatasetVersionProfile:
     completed_at: str
     duration_ms: int
     columns: tuple[PersistedColumnProfile, ...]
+    exact_duplicate_count: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

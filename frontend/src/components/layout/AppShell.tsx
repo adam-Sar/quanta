@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Database,
   Menu,
+  MessageSquare,
   PlaySquare,
   Plus,
   Search,
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { label: "Datasets", to: "/datasets", icon: Database },
+  { label: "AI Chat", to: "/chat", icon: MessageSquare },
   { label: "Analysis jobs", to: "/jobs", icon: PlaySquare },
 ];
 

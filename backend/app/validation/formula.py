@@ -349,7 +349,10 @@ def _preview_cap_outliers(
     frame: Any,
 ) -> ValidationPreview:
     column = (recommendation.affected_columns or ("",))[0] or "<dataset>"
-    threshold = float(((recommendation.operation or None) and recommendation.operation.params.get("threshold", 0.0)) or 0.0)
+    threshold_raw = ((recommendation.operation or None) and recommendation.operation.params.get("upper"))
+    if threshold_raw is None:
+        threshold_raw = ((recommendation.operation or None) and recommendation.operation.params.get("threshold"))
+    threshold = float(threshold_raw or 0.0)
     if frame is None or column not in _column_names(frame):
         return ValidationPreview(
             status=ValidationStatus.INVALID,
@@ -447,6 +450,145 @@ def _preview_review(*, frame: Any) -> ValidationPreview:
     )
 
 
+def _to_polars_frame(frame: Any) -> Any:
+    import polars as pl
+
+    if frame is None:
+        return None
+    if isinstance(frame, pl.DataFrame):
+        return frame
+    if hasattr(frame, "to_pandas") or type(frame).__name__ == "Table":
+        try:
+            return pl.from_arrow(frame)
+        except Exception:
+            return None
+    return None
+
+
+def _attach_sample_diffs(
+    preview: ValidationPreview,
+    recommendation: Recommendation,
+    frame: Any,
+) -> ValidationPreview:
+    if (
+        preview.status is ValidationStatus.INVALID
+        or recommendation.operation is None
+        or recommendation.operation.kind is RecommendationOperationKind.REVIEW
+    ):
+        return preview
+    pl_frame = _to_polars_frame(frame)
+    if pl_frame is None:
+        return preview
+    try:
+        from app.recommendations.apply import apply_operation_to_frame
+        from app.recommendations.operations import compute_sample_diffs
+
+        transformed = apply_operation_to_frame(
+            pl_frame,
+            operation_kind=recommendation.operation.kind,
+            params=dict(recommendation.operation.params or {}),
+            affected_columns=tuple(recommendation.affected_columns or ()),
+        )
+        diffs = compute_sample_diffs(
+            pl_frame,
+            transformed,
+            focus_columns=tuple(recommendation.affected_columns or ()),
+            max_diffs=5,
+        )
+        return ValidationPreview(
+            status=preview.status,
+            impact=ValidationImpact(
+                affected_rows=preview.impact.affected_rows,
+                affected_columns=preview.impact.affected_columns,
+                summary=preview.impact.summary,
+                unexpected_side_effects=preview.impact.unexpected_side_effects,
+                sample_diffs=tuple(diffs),
+            ),
+        )
+    except Exception:
+        return preview
+
+
+def _preview_polars_operation(
+    recommendation: Recommendation,
+    *,
+    frame: Any,
+) -> ValidationPreview:
+    import polars as pl
+    from app.recommendations.apply import apply_operation_to_frame
+    from app.recommendations.operations import compute_sample_diffs, validate_operation_params
+
+    op = recommendation.operation
+    assert op is not None
+    pl_frame = _to_polars_frame(frame)
+    if pl_frame is None:
+        return ValidationPreview(
+            status=ValidationStatus.INVALID,
+            impact=ValidationImpact(
+                summary=f"Source file is unreadable; cannot preview {op.kind.value}.",
+                unexpected_side_effects=("source_unreadable",),
+            ),
+        )
+    try:
+        params = validate_operation_params(op.kind, dict(op.params or {}))
+        transformed = apply_operation_to_frame(
+            pl_frame,
+            operation_kind=op.kind,
+            params=params,
+            affected_columns=tuple(recommendation.affected_columns or ()),
+        )
+    except Exception as exc:
+        return ValidationPreview(
+            status=ValidationStatus.INVALID,
+            impact=ValidationImpact(
+                affected_columns=tuple(recommendation.affected_columns or ()),
+                summary=f"Preview failed for {op.kind.value}: {exc}",
+                unexpected_side_effects=("invalid_operation",),
+            ),
+        )
+
+    focus = [c for c in ([params.get("column")] if params.get("column") else []) if isinstance(c, str)]
+    if not focus:
+        focus = [f.get("column", "") for f in (params.get("filters") or []) if isinstance(f, dict)]
+        focus = [c for c in focus if c]
+    diffs = compute_sample_diffs(pl_frame, transformed, focus_columns=focus, max_diffs=5)
+
+    if op.kind is RecommendationOperationKind.FILTER_ROWS:
+        removed = max(pl_frame.height - transformed.height, 0)
+        side_effects: tuple[str, ...] = ("empty_dataset_after_filter",) if transformed.height == 0 else ()
+        status = ValidationStatus.WARNING if side_effects else ValidationStatus.VALID
+        return ValidationPreview(
+            status=status,
+            impact=ValidationImpact(
+                affected_rows=removed,
+                affected_columns=tuple(focus),
+                summary=(
+                    f"Filtering rows would remove {removed} of {pl_frame.height} row(s), "
+                    f"leaving {transformed.height} row(s)."
+                ),
+                unexpected_side_effects=side_effects,
+                sample_diffs=tuple(diffs),
+            ),
+        )
+
+    col = str(params.get("column") or (focus[0] if focus else ""))
+    changed = 0
+    if col and col in pl_frame.columns and col in transformed.columns and pl_frame.height == transformed.height:
+        before_s = pl_frame[col].cast(pl.String, strict=False).fill_null("__NULL__")
+        after_s = transformed[col].cast(pl.String, strict=False).fill_null("__NULL__")
+        changed = int((before_s != after_s).sum())
+
+    return ValidationPreview(
+        status=ValidationStatus.VALID,
+        impact=ValidationImpact(
+            affected_rows=changed,
+            affected_columns=(col,) if col else tuple(focus),
+            summary=f"{op.kind.value} on '{col}' would modify {changed} of {pl_frame.height} row(s).",
+            sample_diffs=tuple(diffs),
+        ),
+    )
+
+
 def preview_recommendation(
     recommendation: Recommendation,
     *,
@@ -474,17 +616,24 @@ def preview_recommendation(
         )
     operation_kind = recommendation.operation.kind
     if operation_kind is RecommendationOperationKind.DROP_COLUMN:
-        return _preview_drop_column(recommendation, frame=frame)
+        return _attach_sample_diffs(_preview_drop_column(recommendation, frame=frame), recommendation, frame)
     if operation_kind is RecommendationOperationKind.IMPUTE_MISSING:
-        return _preview_impute_missing(recommendation, frame=frame)
+        return _attach_sample_diffs(_preview_impute_missing(recommendation, frame=frame), recommendation, frame)
     if operation_kind is RecommendationOperationKind.DROP_DUPLICATES:
-        return _preview_drop_duplicates(frame=frame)
+        return _attach_sample_diffs(_preview_drop_duplicates(frame=frame), recommendation, frame)
     if operation_kind is RecommendationOperationKind.CAP_OUTLIERS:
-        return _preview_cap_outliers(recommendation, frame=frame)
+        return _attach_sample_diffs(_preview_cap_outliers(recommendation, frame=frame), recommendation, frame)
     if operation_kind is RecommendationOperationKind.CAST_TYPE:
-        return _preview_cast_type(recommendation, frame=frame)
+        return _attach_sample_diffs(_preview_cast_type(recommendation, frame=frame), recommendation, frame)
     if operation_kind is RecommendationOperationKind.GROUP_RARE_CATEGORICAL:
-        return _preview_group_rare_categorical(recommendation, frame=frame)
+        return _attach_sample_diffs(_preview_group_rare_categorical(recommendation, frame=frame), recommendation, frame)
+    if operation_kind in {
+        RecommendationOperationKind.REPLACE_VALUES,
+        RecommendationOperationKind.NORMALIZE_TEXT,
+        RecommendationOperationKind.FILTER_ROWS,
+        RecommendationOperationKind.FILL_CONDITIONAL,
+    }:
+        return _preview_polars_operation(recommendation, frame=frame)
     if operation_kind is RecommendationOperationKind.REVIEW:
         return _preview_review(frame=frame)
     return ValidationPreview(

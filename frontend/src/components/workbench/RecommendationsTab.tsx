@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, CheckCircle2, Lock, Play, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Lock, MessageSquare, Play, ShieldCheck } from "lucide-react";
 import {
   useDatasetMutations,
   useRecommendationValidations,
@@ -30,6 +30,7 @@ interface RecommendationsTabProps {
   detectionsReady: boolean;
   onInspectFinding: (findingId: string) => void;
   onOpenVersions?: () => void;
+  onDiscussRecommendation?: (recommendation: RecommendationResponse) => void;
 }
 
 const OPERATION_LABELS: Record<string, string> = {
@@ -37,8 +38,12 @@ const OPERATION_LABELS: Record<string, string> = {
   drop_column: "Drop column",
   impute_missing: "Impute missing values",
   cap_outliers: "Cap outliers",
-  trim_whitespace: "Trim whitespace",
   cast_type: "Cast column type",
+  group_rare_categorical: "Group rare categories",
+  replace_values: "Replace values",
+  normalize_text: "Normalize text",
+  filter_rows: "Filter rows",
+  fill_conditional: "Conditional fill",
   review: "Manual review",
 };
 
@@ -50,7 +55,28 @@ function formatParamLabel(key: string): string {
 function formatParamValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.join(", ") || "None";
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "None";
+    return value
+      .map((item) => {
+        if (item && typeof item === "object") {
+          const f = item as Record<string, unknown>;
+          if ("column" in f && "op" in f) {
+            return `${String(f.column)} ${String(f.op)}${f.value !== undefined && f.value !== null ? ` ${String(f.value)}` : ""}`;
+          }
+          return Object.entries(f)
+            .map(([k, v]) => `${k}: ${String(v)}`)
+            .join(" ");
+        }
+        return String(item);
+      })
+      .join(" AND ");
+  }
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([k, v]) => `${k} → ${v === null ? "NULL" : String(v)}`)
+      .join(", ");
+  }
   if (typeof value === "string") {
     return value.includes("_") && !value.includes(" ")
       ? value.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())
@@ -70,6 +96,7 @@ function ValidationHistoryPanel({
   isApplying,
   applyResult,
   onOpenVersions,
+  onDiscuss,
 }: {
   datasetId: string;
   latestVersionId?: string;
@@ -81,6 +108,7 @@ function ValidationHistoryPanel({
   isApplying: boolean;
   applyResult?: ApplyRecommendationResponse;
   onOpenVersions?: () => void;
+  onDiscuss?: (recommendation: RecommendationResponse) => void;
 }) {
   const [confirmingApply, setConfirmingApply] = useState(false);
   const validationsQuery = useRecommendationValidations(
@@ -296,6 +324,45 @@ function ValidationHistoryPanel({
                 <span>0 unexpected side effects detected in dry run.</span>
               </div>
             )}
+
+            {(latestValidation.impact.sample_diffs?.length ?? 0) > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                  Sample row preview
+                </div>
+                <div className="divide-y divide-[var(--border-hairline)] rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] font-mono">
+                  {latestValidation.impact.sample_diffs!.slice(0, 3).map((diff, idx) => (
+                    <div key={idx} className="grid grid-cols-2 gap-2 p-2">
+                      <div className="truncate text-[var(--text-muted)]">
+                        {Object.entries(diff.before)
+                          .map(([k, v]) => `${k}: ${v === null ? "null" : String(v)}`)
+                          .join(", ")}
+                      </div>
+                      <div className="truncate text-[var(--text-primary)]">
+                        {diff.after === null
+                          ? "Row removed"
+                          : Object.entries(diff.after)
+                              .map(([k, v]) => `${k}: ${v === null ? "null" : String(v)}`)
+                              .join(", ")}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {onDiscuss && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="w-full"
+                onClick={() => onDiscuss(recommendation)}
+              >
+                <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>Ask AI about this recommendation</span>
+              </Button>
+            )}
           </div>
         ) : (
           <p className="border-t border-[var(--border-hairline)] pt-4 text-[12px] text-[var(--text-muted)]">
@@ -314,6 +381,7 @@ export default function RecommendationsTab({
   detectionsReady,
   onInspectFinding,
   onOpenVersions,
+  onDiscussRecommendation,
 }: RecommendationsTabProps) {
   const recsQuery = useRecommendations(datasetId);
   const { runRecommendations, validateRecommendation, applyRecommendation } =
@@ -490,6 +558,7 @@ export default function RecommendationsTab({
               isApplying={applyRecommendation.isPending}
               applyResult={applyRecommendation.data}
               onOpenVersions={onOpenVersions}
+              onDiscuss={onDiscussRecommendation}
             />
           )}
         </div>

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { QuantaApiError } from "./client";
 import {
+  agentApi,
   aiApi,
   datasetsApi,
   findingsApi,
@@ -47,6 +48,8 @@ export const queryKeys = {
     ["dataset", id, "recommendations", recId, "validations"] as const,
   jobs: (id: string) => ["dataset", id, "jobs"] as const,
   job: (jobId: string) => ["job", jobId] as const,
+  agentThreads: (datasetId?: string) => ["agent", "threads", datasetId ?? "all"] as const,
+  agentThread: (threadId: string) => ["agent", "thread", threadId] as const,
 };
 
 function retryUnlessMissingOrConflict(failureCount: number, error: unknown): boolean {
@@ -345,4 +348,62 @@ export function useDatasetMutations(datasetId: string) {
     createJob,
     invalidateWorkbench,
   };
+}
+
+export function useAgentThreads(datasetId?: string) {
+  return useQuery({
+    queryKey: queryKeys.agentThreads(datasetId),
+    queryFn: () => agentApi.listThreads(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useAgentThread(threadId?: string) {
+  return useQuery({
+    queryKey: queryKeys.agentThread(threadId ?? ""),
+    queryFn: () => agentApi.getThread(threadId!),
+    enabled: Boolean(threadId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useAgentMutations(datasetId?: string) {
+  const qc = useQueryClient();
+
+  const createThread = useMutation({
+    mutationFn: agentApi.createThread,
+    onSuccess: (created) => {
+      void qc.invalidateQueries({ queryKey: ["agent", "threads"] });
+      qc.setQueryData(queryKeys.agentThread(created.thread_id), created);
+    },
+  });
+
+  const sendMessage = useMutation({
+    mutationFn: ({
+      threadId,
+      content,
+      versionId,
+      focusRecommendationId,
+    }: {
+      threadId: string;
+      content: string;
+      versionId?: string | null;
+      focusRecommendationId?: string | null;
+    }) =>
+      agentApi.sendMessage(threadId, {
+        content,
+        dataset_id: datasetId ?? null,
+        dataset_version_id: versionId ?? null,
+        focus_recommendation_id: focusRecommendationId ?? null,
+      }),
+    onSuccess: (turn) => {
+      qc.setQueryData(queryKeys.agentThread(turn.thread.thread_id), turn.thread);
+      void qc.invalidateQueries({ queryKey: ["agent", "threads"] });
+      if (turn.thread.dataset_id) {
+        void qc.invalidateQueries({ queryKey: ["dataset", turn.thread.dataset_id] });
+      }
+    },
+  });
+
+  return { createThread, sendMessage };
 }

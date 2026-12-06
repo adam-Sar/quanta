@@ -1,134 +1,208 @@
 import { useState } from "react";
-import { ArrowUpRight, Bot, Info, Play } from "lucide-react";
-import { useDatasetMutations, useInterpretations } from "@/api/hooks";
-import type { FindingResponse } from "@/api/types";
+import { ArrowUpRight, Bot, Info, MessageSquarePlus, Play } from "lucide-react";
+import {
+  useAgentThreads,
+  useDatasetMutations,
+  useInterpretations,
+} from "@/api/hooks";
+import type { FindingResponse, RecommendationResponse } from "@/api/types";
+import { AgentChatPanel } from "@/components/agent/AgentChatPanel";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatPercent, formatTimestamp, shortHash } from "@/lib/utils";
+import { formatPercent, formatRelativeTime, formatTimestamp, shortHash } from "@/lib/utils";
 
 interface AIReasoningTabProps {
   datasetId: string;
+  datasetName?: string;
+  versionId?: string;
+  versionNumber?: number;
   detectionsReady: boolean;
   findings: FindingResponse[];
+  recommendations?: RecommendationResponse[];
+  focusRecommendationId?: string | null;
+  autoPrompt?: string | null;
   onInspectFinding: (findingId: string) => void;
+  onOpenRecommendations?: () => void;
 }
 
 export default function AIReasoningTab({
   datasetId,
+  datasetName,
+  versionId,
+  versionNumber,
   detectionsReady,
   findings,
+  recommendations = [],
+  focusRecommendationId,
+  autoPrompt,
   onInspectFinding,
+  onOpenRecommendations,
 }: AIReasoningTabProps) {
   const interpretationsQuery = useInterpretations(datasetId);
-  const { runInterpretation } = useDatasetMutations(datasetId);
+  const threadsQuery = useAgentThreads(datasetId);
+  const { runInterpretation, invalidateWorkbench } = useDatasetMutations(datasetId);
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
 
   const runs = interpretationsQuery.data?.items ?? [];
   const active = runs[selectedIdx] ?? runs[0] ?? null;
+  const threads = threadsQuery.data ?? [];
+  const resolvedThreadId = activeThreadId ?? (autoPrompt ? null : threads[0]?.thread_id ?? null);
+  const focusedRec =
+    recommendations.find((r) => r.recommendation_id === focusRecommendationId) ?? null;
 
   const findingLookup = new Map(findings.map((f) => [f.finding_id, f]));
 
-  if (interpretationsQuery.isLoading) {
-    return (
-      <div className="h-64 rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-[13px] text-[var(--text-muted)]">
-        Loading AI interpretations...
-      </div>
-    );
-  }
-
-  if (interpretationsQuery.isError) {
-    return (
-      <ErrorBanner
-        error={interpretationsQuery.error}
-        title="Could not load AI interpretations"
-      />
-    );
-  }
-
-  if (!active) {
-    return (
-      <div className="space-y-4">
-        {runInterpretation.isError && (
-          <ErrorBanner
-            error={runInterpretation.error}
-            title="AI reasoning run failed"
-          />
-        )}
-        <EmptyState
-          icon={Bot}
-          title={
-            detectionsReady
-              ? "No AI interpretation yet"
-              : "Findings required"
-          }
-          description={
-            detectionsReady
-              ? "Summarize likely root causes and affected columns from the current findings."
-              : "Run detectors first so AI reasoning has findings to inspect."
-          }
-          actionLabel={detectionsReady ? "Run AI reasoning" : undefined}
-          onAction={detectionsReady ? () => runInterpretation.mutate() : undefined}
-          actionDisabled={runInterpretation.isPending}
-        />
-      </div>
-    );
-  }
-
-  const isNoop = active.provider_name.toLowerCase() === "noop";
-
   return (
-    <div className="space-y-5">
-      {runInterpretation.isError && (
-        <ErrorBanner
-          error={runInterpretation.error}
-          title="AI reasoning run failed"
-        />
-      )}
-
-      {/* Advisory boundary + provider transparency banner */}
-      <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5 text-[13px]">
-          <Info
-            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]"
-            strokeWidth={1.5}
+    <div className="space-y-6">
+      {/* Interactive LangGraph Gemini Assistant bound to this dataset */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+        <div className="lg:col-span-8">
+          <AgentChatPanel
+            datasetId={datasetId}
+            datasetName={datasetName}
+            versionId={versionId}
+            versionNumber={versionNumber}
+            focusRecommendationId={focusRecommendationId}
+            focusRecommendationTitle={focusedRec?.title ?? null}
+            autoPrompt={autoPrompt}
+            threadId={resolvedThreadId}
+            onThreadChange={setActiveThreadId}
+            onApplied={() => invalidateWorkbench()}
+            onOpenRecommendations={onOpenRecommendations}
           />
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-[var(--text-primary)]">
-                Advisory summary
-              </span>
-              <Badge variant={isNoop ? "warning" : "accent"}>
-                {active.provider_name}
-                {isNoop ? " (offline)" : ` · ${active.model_name}`}
-              </Badge>
-              <code className="rounded-[var(--radius-tag)] bg-[var(--bg-raised)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
-                {active.formula_version}
-              </code>
-            </div>
-            <p className="text-[12px] text-[var(--text-secondary)]">
-              Read-only reasoning over {active.input_finding_ids.length} findings.
-            </p>
-          </div>
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            setSelectedIdx(0);
-            runInterpretation.mutate();
-          }}
-          disabled={!detectionsReady || runInterpretation.isPending}
-        >
-          <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
-          <span>
-            {runInterpretation.isPending ? "Generating..." : "Regenerate"}
-          </span>
-        </Button>
+        <Card className="lg:col-span-4 overflow-hidden">
+          <CardHeader className="py-3.5">
+            <CardTitle>Dataset conversations</CardTitle>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setActiveThreadId(null)}
+              title="New conversation"
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span>New</span>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-1 p-3 max-h-[420px] overflow-y-auto">
+            {threads.length === 0 ? (
+              <p className="p-2 text-[12px] text-[var(--text-muted)]">
+                No conversations for this dataset yet. Ask a question to begin.
+              </p>
+            ) : (
+              threads.map((t) => (
+                <button
+                  key={t.thread_id}
+                  type="button"
+                  onClick={() => setActiveThreadId(t.thread_id)}
+                  className={`w-full rounded-[var(--radius-control)] border px-3 py-2 text-left text-[12px] transition-colors cursor-pointer ${
+                    t.thread_id === resolvedThreadId
+                      ? "border-[#bfdbfe] bg-[var(--accent-subtle)]"
+                      : "border-transparent hover:bg-[var(--bg-raised)]"
+                  }`}
+                >
+                  <div className="truncate font-medium text-[var(--text-primary)]">
+                    {t.title}
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                    <span>{t.provider_name}</span>
+                    <span>{formatRelativeTime(t.updated_at)}</span>
+                  </div>
+                </button>
+              ))
+            )}
+          </CardContent>
+        </Card>
       </div>
+
+      {/* Persisted Automated Interpretation Runs */}
+      {interpretationsQuery.isLoading ? (
+        <div className="h-36 rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-[13px] text-[var(--text-muted)]">
+          Loading saved AI summaries...
+        </div>
+      ) : interpretationsQuery.isError ? (
+        <ErrorBanner
+          error={interpretationsQuery.error}
+          title="Could not load AI interpretations"
+        />
+      ) : !active ? (
+        <div className="space-y-4">
+          {runInterpretation.isError && (
+            <ErrorBanner
+              error={runInterpretation.error}
+              title="AI reasoning run failed"
+            />
+          )}
+          <EmptyState
+            icon={Bot}
+            title={
+              detectionsReady
+                ? "No automated summary saved yet"
+                : "Findings required for automated summary"
+            }
+            description={
+              detectionsReady
+                ? "Generate a structured summary over the current findings."
+                : "Run detectors first so AI reasoning has findings to inspect."
+            }
+            actionLabel={detectionsReady ? "Generate summary" : undefined}
+            onAction={detectionsReady ? () => runInterpretation.mutate() : undefined}
+            actionDisabled={runInterpretation.isPending}
+          />
+        </div>
+      ) : (() => {
+        const isNoop = active.provider_name.toLowerCase() === "noop";
+        return (
+          <div className="space-y-5">
+            {runInterpretation.isError && (
+              <ErrorBanner
+                error={runInterpretation.error}
+                title="AI reasoning run failed"
+              />
+            )}
+
+            <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5 text-[13px]">
+                <Info
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+                  strokeWidth={1.5}
+                />
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      Automated summary
+                    </span>
+                    <Badge variant={isNoop ? "warning" : "accent"}>
+                      {active.provider_name}
+                      {isNoop ? " (offline)" : ` · ${active.model_name}`}
+                    </Badge>
+                  </div>
+                  <p className="text-[12px] text-[var(--text-secondary)]">
+                    Based on {active.input_finding_ids.length} findings.
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setSelectedIdx(0);
+                  runInterpretation.mutate();
+                }}
+                disabled={!detectionsReady || runInterpretation.isPending}
+              >
+                <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>
+                  {runInterpretation.isPending ? "Generating..." : "Regenerate"}
+                </span>
+              </Button>
+            </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
         <div className="lg:col-span-8 space-y-4">
@@ -231,6 +305,9 @@ export default function AIReasoningTab({
           </CardContent>
         </Card>
       </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

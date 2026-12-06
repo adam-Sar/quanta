@@ -53,6 +53,7 @@ def _to_response(row: Validation) -> ValidationResponse:
             unexpected_side_effects=list(
                 impact_payload.get("unexpected_side_effects") or []
             ),
+            sample_diffs=list(impact_payload.get("sample_diffs") or []),
         ),
         components=payload["components"],
         formula_version=row.formula_version,

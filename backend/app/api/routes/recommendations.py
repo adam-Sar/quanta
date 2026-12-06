@@ -99,7 +99,42 @@ def create_dataset_recommendations(
         ),
     ],
 ) -> list[RecommendationResponse]:
-    """Run the deterministic rule engine and persist fresh recommendation rows."""
+    """Run Gemini agentic auditing when configured, else deterministic fallback rules."""
+
+    if (
+        service.settings.resolved_llm_provider == "gemini"
+        and service.settings.resolved_gemini_api_key
+    ):
+        from sqlalchemy import select
+        from app.agent.service import AgentService
+        from app.db.models.dataset import DatasetVersion
+        from app.db.models.profile import DatasetProfile
+
+        latest_version = service.session.scalar(
+            select(DatasetVersion)
+            .where(DatasetVersion.dataset_id == dataset_id)
+            .order_by(DatasetVersion.version_number.desc())
+            .limit(1)
+        )
+        has_profile = (
+            service.session.scalar(
+                select(DatasetProfile.id)
+                .where(DatasetProfile.dataset_id == dataset_id)
+                .limit(1)
+            )
+            is not None
+        )
+        if latest_version is not None and has_profile:
+            try:
+                agent_svc = AgentService(session=service.session, settings=service.settings)
+                agent_rows = agent_svc.generate_recommendations_with_agent(
+                    dataset_id=dataset_id,
+                    version_id=latest_version.id,
+                )
+                if agent_rows:
+                    return [_to_response(row) for row in agent_rows]
+            except Exception:
+                pass
 
     rows = service.recommend(dataset_id)
     return [_to_response(row) for row in rows]

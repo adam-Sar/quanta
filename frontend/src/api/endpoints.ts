@@ -2,6 +2,9 @@ import { API_BASE_URL, requestJson } from "./client";
 import type {
   AIInterpretationListResponse,
   AIInterpretationResponse,
+  AgentThreadResponse,
+  AgentThreadSummaryResponse,
+  AgentTurnResponse,
   ApplyRecommendationResponse,
   DatasetListResponse,
   DatasetProfileListResponse,
@@ -205,4 +208,36 @@ export const jobsApi = {
       withPage(`/datasets/${datasetId}/jobs`, page, pageSize),
     ),
   get: (jobId: string) => requestJson<JobResponse>(`/datasets/jobs/${jobId}`),
+};
+
+export const agentApi = {
+  createThread: (payload: {
+    dataset_id?: string | null;
+    dataset_version_id?: string | null;
+    focus_recommendation_id?: string | null;
+    title?: string | null;
+  }) =>
+    requestJson<AgentThreadResponse>("/agent/threads", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listThreads: (datasetId?: string) => {
+    const query = datasetId ? `?dataset_id=${encodeURIComponent(datasetId)}` : "";
+    return requestJson<AgentThreadSummaryResponse[]>(`/agent/threads${query}`);
+  },
+  getThread: (threadId: string) =>
+    requestJson<AgentThreadResponse>(`/agent/threads/${threadId}`),
+  sendMessage: (
+    threadId: string,
+    payload: {
+      content: string;
+      dataset_id?: string | null;
+      dataset_version_id?: string | null;
+      focus_recommendation_id?: string | null;
+    },
+  ) =>
+    requestJson<AgentTurnResponse>(`/agent/threads/${threadId}/messages`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

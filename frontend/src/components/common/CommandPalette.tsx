@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Database, PlaySquare, Plus, Search } from "lucide-react";
+import { Database, MessageSquare, PlaySquare, Plus, Search } from "lucide-react";
 import { useDatasets } from "@/api/hooks";
 import { FormatBadge } from "@/components/common/DomainBadges";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -76,6 +76,7 @@ export function CommandPalette({
             <div className="space-y-0.5">
               {[
                 { label: "Datasets", icon: Database, to: "/datasets" },
+                { label: "AI Chat", icon: MessageSquare, to: "/chat" },
                 { label: "Analysis jobs", icon: PlaySquare, to: "/jobs" },
               ].map((item) => (
                 <button

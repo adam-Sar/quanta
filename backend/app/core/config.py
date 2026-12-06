@@ -135,8 +135,23 @@ class Settings(BaseSettings):
 
     llm_provider: str | None = None
     llm_api_key: SecretStr | None = Field(default=None, repr=False)
-    llm_model: str | None = None
+    gemini_api_key: SecretStr | None = Field(default=None, repr=False)
+    llm_model: str | None = "gemini-2.5-flash"
+    agent_max_tool_steps: int = Field(default=8, ge=1, le=20)
     redis_url: str | None = Field(default=None, repr=False)
+
+    @property
+    def resolved_llm_provider(self) -> str:
+        if self.llm_provider:
+            return self.llm_provider.strip().lower()
+        if self.gemini_api_key or self.llm_api_key:
+            return "gemini"
+        return "noop"
+
+    @property
+    def resolved_gemini_api_key(self) -> str | None:
+        secret = self.gemini_api_key or self.llm_api_key
+        return secret.get_secret_value() if secret is not None else None
 
     @field_validator("database_url")
     @classmethod

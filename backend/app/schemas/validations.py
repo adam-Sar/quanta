@@ -18,6 +18,7 @@ class ValidationImpactResponse(ApiModel):
     affected_columns: list[str] = Field(default_factory=list)
     summary: str = ""
     unexpected_side_effects: list[str] = Field(default_factory=list)
+    sample_diffs: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ValidationResponse(ApiModel):

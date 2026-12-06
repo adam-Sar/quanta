@@ -73,6 +73,7 @@ def missingness_detector(
                     "null_count": column.null_count,
                     "non_null_count": column.non_null_count,
                     "sample_size": column.sample_size,
+                    "physical_type": column.physical_type,
                 },
             )
         )
@@ -271,6 +272,8 @@ def outlier_detector(
                     "std_deviation": stats.std_deviation,
                     "min_value": stats.min_value,
                     "max_value": stats.max_value,
+                    "p01": stats.p01_value,
+                    "p99": stats.p99_value,
                 },
             )
         )
@@ -317,6 +320,8 @@ def _column_views(
                 median_value=numeric.get("median"),
                 std_deviation=numeric.get("std"),
                 sum_value=numeric.get("sum"),
+                p01_value=numeric.get("p01"),
+                p99_value=numeric.get("p99"),
             )
         if temporal is None:
             temporal_stats = TemporalColumnStats()
@@ -369,13 +374,19 @@ def run_all_detectors(
     """Run every Task 4 detector against a profile and merge the results."""
 
     columns = _column_views(profile)
+    exact_dups = getattr(profile, "exact_duplicate_count", None)
+    distinct_rows = (
+        max(profile.sample_size - exact_dups, 0)
+        if exact_dups is not None
+        else _approx_distinct_row_count(columns)
+    )
     detectors: list[DetectorResult] = [
         missingness_detector(columns, threshold=missingness_threshold),
         cardinality_detector(columns),
         duplicates_detector(
             columns,
             full_row_count=profile.sample_size,
-            distinct_count=_approx_distinct_row_count(columns),
+            distinct_count=distinct_rows,
         ),
         invalid_values_detector(columns),
         outlier_detector(columns),

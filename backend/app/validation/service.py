@@ -282,6 +282,7 @@ class ValidationService:
             "affected_columns": list(impact.affected_columns),
             "summary": impact.summary,
             "unexpected_side_effects": list(impact.unexpected_side_effects),
+            "sample_diffs": list(impact.sample_diffs),
         }
 
     def _build_components(
@@ -347,6 +348,7 @@ def validation_to_dict(row: Any) -> dict[str, Any]:
             "affected_columns": list(impact.get("affected_columns") or []),
             "summary": impact.get("summary", ""),
             "unexpected_side_effects": list(impact.get("unexpected_side_effects") or []),
+            "sample_diffs": list(impact.get("sample_diffs") or []),
         },
         "components": dict(row.components or {}),
         "formula_version": row.formula_version,

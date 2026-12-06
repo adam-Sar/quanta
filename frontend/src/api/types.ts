@@ -426,6 +426,10 @@ export type OperationKindLiteral =
   | "cap_outliers"
   | "cast_type"
   | "group_rare_categorical"
+  | "replace_values"
+  | "normalize_text"
+  | "filter_rows"
+  | "fill_conditional"
   | "review";
 
 export interface RecommendationOperationResponse {
@@ -469,11 +473,18 @@ export interface ApplyRecommendationResponse {
 /* Validations (Task 9) */
 export type ValidationStatusLiteral = "valid" | "warning" | "invalid";
 
+export interface ValidationSampleDiff {
+  row_index: number;
+  before: Record<string, unknown>;
+  after: Record<string, unknown> | null;
+}
+
 export interface ValidationImpactResponse {
   affected_rows: number | null;
   affected_columns: string[];
   summary: string;
   unexpected_side_effects: string[];
+  sample_diffs?: ValidationSampleDiff[];
 }
 
 export interface ValidationResponse {
@@ -534,4 +545,54 @@ export interface JobResponse {
 export interface JobListResponse {
   items: JobResponse[];
   pagination: Pagination;
+}
+
+/* LangGraph AI Agent Threads */
+export interface AgentToolEvent {
+  name: string;
+  summary: string;
+}
+
+export interface PendingApplyAction {
+  recommendation_id: string;
+  validation_id: string | null;
+  expected_version_id: string;
+  title: string;
+  operation_kind: string;
+  summary: string;
+  affected_rows: number | null;
+}
+
+export interface AgentMessageResponse {
+  message_id: string;
+  thread_id: string;
+  role: "user" | "assistant";
+  content: string;
+  tool_events: AgentToolEvent[];
+  proposed_recommendation_ids: string[];
+  pending_action: PendingApplyAction | null;
+  created_at: string;
+}
+
+export interface AgentThreadSummaryResponse {
+  thread_id: string;
+  dataset_id: string | null;
+  dataset_version_id: string | null;
+  focus_recommendation_id: string | null;
+  title: string;
+  provider_name: string;
+  model_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentThreadResponse extends AgentThreadSummaryResponse {
+  messages: AgentMessageResponse[];
+}
+
+export interface AgentTurnResponse {
+  thread: AgentThreadResponse;
+  user_message: AgentMessageResponse;
+  assistant_message: AgentMessageResponse;
+  updated_recommendations: RecommendationResponse[];
 }

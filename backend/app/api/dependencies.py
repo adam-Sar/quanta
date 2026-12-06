@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from app.agent.service import AgentService
 from app.ai.providers.noop import NoopProvider
 from app.ai.service import ReasoningService
 from app.core.config import Settings, get_settings
@@ -183,6 +184,15 @@ def get_validation_service(
         storage=LocalFileStorage(settings.storage_path),
         settings=settings,
     )
+
+
+def get_agent_service(
+    session: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AgentService:
+    """Compose the LangGraph Gemini agent service."""
+
+    return AgentService(session=session, settings=settings)
 
 
 def get_job_service(

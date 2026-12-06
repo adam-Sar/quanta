@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from app.api.routes.agent import router as agent_router
 from app.api.routes.ai import router as ai_router
 from app.api.routes.datasets import router as datasets_router
 from app.api.routes.findings import router as findings_router
@@ -22,6 +23,7 @@ api_router.include_router(findings_router)
 api_router.include_router(scores_router)
 api_router.include_router(history_router)
 api_router.include_router(ai_router)
+api_router.include_router(agent_router)
 api_router.include_router(recommendations_router)
 api_router.include_router(validations_router)
 api_router.include_router(jobs_router)

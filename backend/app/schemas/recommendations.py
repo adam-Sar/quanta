@@ -29,6 +29,10 @@ OperationKindLiteral = Literal[
     "cap_outliers",
     "cast_type",
     "group_rare_categorical",
+    "replace_values",
+    "normalize_text",
+    "filter_rows",
+    "fill_conditional",
     "review",
 ]
 

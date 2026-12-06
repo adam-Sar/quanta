@@ -244,6 +244,12 @@ def to_api_profile(profile: DatasetProfile) -> DatasetVersionProfile:
         )
         for column in profile.columns
     )
+    exact_duplicates: int | None = None
+    for column in columns:
+        raw_dup = (column.metrics or {}).get("exact_row_duplicates")
+        if raw_dup is not None:
+            exact_duplicates = int(raw_dup)
+            break
     return DatasetVersionProfile(
         profile_id=profile.id,
         dataset_id=profile.dataset_id,
@@ -254,4 +260,5 @@ def to_api_profile(profile: DatasetProfile) -> DatasetVersionProfile:
         completed_at=profile.completed_at.isoformat() if profile.completed_at else "",
         duration_ms=profile.duration_ms,
         columns=columns,
+        exact_duplicate_count=exact_duplicates,
     )

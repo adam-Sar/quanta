@@ -44,6 +44,7 @@ class ValidationImpact:
     affected_columns: tuple[str, ...] = field(default_factory=tuple)
     summary: str = ""
     unexpected_side_effects: tuple[str, ...] = field(default_factory=tuple)
+    sample_diffs: tuple[dict[str, Any], ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True, slots=True)

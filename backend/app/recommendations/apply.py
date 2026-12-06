@@ -25,6 +25,11 @@ from app.recommendations.exceptions import (
     RecommendationNotFoundError,
     RecommendationNotValidatedError,
 )
+from app.recommendations.operations import (
+    ColumnFilter,
+    compile_polars_filter,
+    validate_filter_columns,
+)
 from app.recommendations.types import OperationKind
 from app.services.exceptions import DatasetNotFoundError
 from app.storage.files import FileStorage
@@ -61,7 +66,24 @@ def apply_operation_to_frame(
         raise InvalidRecommendationStateError("review_not_applicable")
 
     if operation_kind is OperationKind.DROP_DUPLICATES:
-        return frame.unique(maintain_order=True)
+        subset = params.get("subset_columns") or None
+        keep_raw = str(params.get("keep", "first")).lower()
+        keep_val = "last" if keep_raw == "last" else "first"
+        if subset:
+            missing = [c for c in subset if c not in frame.columns]
+            if missing:
+                raise InvalidRecommendationStateError("column_not_found")
+        return frame.unique(subset=subset, keep=keep_val, maintain_order=True)
+
+    if operation_kind is OperationKind.FILTER_ROWS:
+        raw_filters = params.get("filters") or []
+        filters = [ColumnFilter.model_validate(item) for item in raw_filters]
+        missing_col = validate_filter_columns(filters, frame.columns)
+        if missing_col is not None:
+            raise InvalidRecommendationStateError("column_not_found")
+        expr = compile_polars_filter(filters)
+        action = str(params.get("action", "remove")).lower()
+        return frame.filter(expr) if action == "keep" else frame.filter(~expr.fill_null(False))
 
     if not col or col not in frame.columns:
         raise InvalidRecommendationStateError("column_not_found")
@@ -75,7 +97,9 @@ def apply_operation_to_frame(
         series = frame[col]
         strategy = str(params.get("strategy", "mode")).lower()
         fill_value: Any = None
-        if strategy == "mean" and series.dtype.is_numeric():
+        if strategy == "constant":
+            fill_value = params.get("fill_value")
+        elif strategy == "mean" and series.dtype.is_numeric():
             fill_value = series.mean()
         elif strategy == "median" and series.dtype.is_numeric():
             fill_value = series.median()
@@ -90,36 +114,102 @@ def apply_operation_to_frame(
     if operation_kind is OperationKind.CAP_OUTLIERS:
         if not frame[col].dtype.is_numeric():
             raise InvalidRecommendationStateError("column_not_numeric")
-        threshold = float(params.get("threshold", 0.0))
-        return frame.with_columns(
-            pl.when(pl.col(col) > threshold)
-            .then(pl.lit(threshold))
-            .otherwise(pl.col(col))
-            .alias(col)
-        )
+        lower_raw = params.get("lower")
+        upper_raw = params.get("upper") if params.get("upper") is not None else params.get("threshold")
+        expr = pl.col(col)
+        if upper_raw is not None:
+            upper = float(upper_raw)
+            expr = pl.when(expr > upper).then(pl.lit(upper)).otherwise(expr)
+        if lower_raw is not None:
+            lower = float(lower_raw)
+            expr = pl.when(expr < lower).then(pl.lit(lower)).otherwise(expr)
+        return frame.with_columns(expr.alias(col))
 
     if operation_kind is OperationKind.CAST_TYPE:
-        # Normalize known placeholder sentinels to NULL while preserving valid values.
         as_str = pl.col(col).cast(pl.String, strict=False)
-        return frame.with_columns(
+        cleaned_expr = (
             pl.when(as_str.str.strip_chars().str.to_lowercase().is_in(_SENTINEL_STRINGS))
             .then(pl.lit(None))
             .otherwise(pl.col(col))
-            .alias(col)
         )
+        target_type = str(params.get("target_type") or "").lower()
+        strict = bool(params.get("strict", False))
+        type_map: dict[str, pl.DataType] = {
+            "integer": pl.Int64(),
+            "float": pl.Float64(),
+            "boolean": pl.Boolean(),
+            "date": pl.Date(),
+            "datetime": pl.Datetime(),
+            "string": pl.String(),
+        }
+        if target_type in type_map:
+            cleaned_expr = cleaned_expr.cast(type_map[target_type], strict=strict)
+        return frame.with_columns(cleaned_expr.alias(col))
 
     if operation_kind is OperationKind.GROUP_RARE_CATEGORICAL:
         min_count = max(1, int(params.get("min_count", 5)))
+        keep_values = {str(v) for v in (params.get("keep_values") or ())}
+        bucket_label = str(params.get("bucket_label") or "Other")
         counts = frame[col].drop_nulls().value_counts()
-        rare_values = counts.filter(pl.col("count") < min_count)[col].cast(pl.String).to_list()
+        rare_values = [
+            v
+            for v in counts.filter(pl.col("count") < min_count)[col].cast(pl.String).to_list()
+            if v not in keep_values
+        ]
         if not rare_values:
             return frame
         as_str = pl.col(col).cast(pl.String, strict=False)
         return frame.with_columns(
             pl.when(as_str.is_in(rare_values))
-            .then(pl.lit("Other"))
+            .then(pl.lit(bucket_label))
             .otherwise(as_str)
             .alias(col)
+        )
+
+    if operation_kind is OperationKind.REPLACE_VALUES:
+        mapping = dict(params.get("mapping") or {})
+        if not mapping:
+            return frame
+        case_sensitive = bool(params.get("case_sensitive", True))
+        as_str = pl.col(col).cast(pl.String, strict=False)
+        expr = pl.col(col)
+        for old_val, new_val in mapping.items():
+            cond = (
+                as_str == str(old_val)
+                if case_sensitive
+                else as_str.str.to_lowercase() == str(old_val).lower()
+            )
+            replacement = pl.lit(None) if new_val is None else pl.lit(new_val)
+            expr = pl.when(cond).then(replacement).otherwise(expr)
+        return frame.with_columns(expr.alias(col))
+
+    if operation_kind is OperationKind.NORMALIZE_TEXT:
+        as_str = pl.col(col).cast(pl.String, strict=False)
+        expr = as_str
+        if params.get("trim", True):
+            expr = expr.str.strip_chars()
+        if params.get("collapse_whitespace", True):
+            expr = expr.str.replace_all(r"\s+", " ")
+        case_mode = str(params.get("case", "none")).lower()
+        if case_mode == "lower":
+            expr = expr.str.to_lowercase()
+        elif case_mode == "upper":
+            expr = expr.str.to_uppercase()
+        elif case_mode == "title":
+            expr = expr.str.to_titlecase()
+        return frame.with_columns(expr.alias(col))
+
+    if operation_kind is OperationKind.FILL_CONDITIONAL:
+        raw_filters = params.get("filters") or []
+        filters = [ColumnFilter.model_validate(item) for item in raw_filters]
+        missing_col = validate_filter_columns(filters, frame.columns)
+        if missing_col is not None:
+            raise InvalidRecommendationStateError("column_not_found")
+        expr = compile_polars_filter(filters)
+        new_val = params.get("new_value")
+        replacement = pl.lit(None) if new_val is None else pl.lit(new_val)
+        return frame.with_columns(
+            pl.when(expr.fill_null(False)).then(replacement).otherwise(pl.col(col)).alias(col)
         )
 
     raise InvalidRecommendationStateError("unsupported_operation")

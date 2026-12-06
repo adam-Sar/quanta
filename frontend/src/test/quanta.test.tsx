@@ -10,6 +10,7 @@ import FindingsTab from "@/components/workbench/FindingsTab";
 import ProfileTab from "@/components/workbench/ProfileTab";
 import QualityScoreTab from "@/components/workbench/QualityScoreTab";
 import RecommendationsTab from "@/components/workbench/RecommendationsTab";
+import { AgentChatPanel } from "@/components/agent/AgentChatPanel";
 
 function renderWithQuery(ui: React.ReactNode) {
   const qc = new QueryClient({
@@ -452,5 +453,186 @@ describe("RecommendationsTab preview-only guardrail", () => {
     await waitFor(() => {
       expect(screen.getByText("Created v2")).toBeInTheDocument();
     });
+  });
+
+  it("shows Ask AI button after validation and forwards recommendation to AI tab", async () => {
+    const user = userEvent.setup();
+    const onDiscuss = vi.fn();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/recommendations?")) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                recommendation_id: "rec-1",
+                dataset_id: "ds-1",
+                profile_id: "prof-1",
+                kind: "duplicate_removal",
+                severity: "medium",
+                title: "Drop duplicate rows",
+                rationale: "Exact duplicates found.",
+                affected_columns: [],
+                supporting_finding_ids: [],
+                confidence: 0.9,
+                priority: 50,
+                operation: { kind: "drop_duplicates", params: { scope: "exact_rows" }, preview_only: true },
+                formula_version: "task8-1.0",
+                components: {},
+                created_at: "2026-12-06T10:00:00Z",
+              },
+            ],
+            pagination: { page: 1, page_size: 50, total_items: 1, total_pages: 1 },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              validation_id: "val-1",
+              dataset_id: "ds-1",
+              dataset_version_id: "ver-1",
+              profile_id: "prof-1",
+              recommendation_id: "rec-1",
+              operation_kind: "drop_duplicates",
+              status: "valid",
+              title: "Preview",
+              rationale: "Removes 2 duplicate rows.",
+              impact: {
+                affected_rows: 2,
+                affected_columns: [],
+                summary: "Removes 2 duplicate rows.",
+                unexpected_side_effects: [],
+              },
+              components: {},
+              formula_version: "task9-1.0",
+              created_at: "2026-12-06T10:01:00Z",
+            },
+          ],
+          pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1 },
+        }),
+        { status: 200 },
+      );
+    });
+
+    renderWithQuery(
+      <RecommendationsTab
+        datasetId="ds-1"
+        latestVersionId="ver-1"
+        isLatestVersion={true}
+        detectionsReady={true}
+        onInspectFinding={() => {}}
+        onDiscussRecommendation={onDiscuss}
+      />,
+    );
+
+    const askBtn = await screen.findByRole("button", { name: /Ask AI about this recommendation/i });
+    await user.click(askBtn);
+    expect(onDiscuss).toHaveBeenCalledTimes(1);
+    expect(onDiscuss.mock.calls[0]?.[0]?.recommendation_id).toBe("rec-1");
+  });
+});
+
+describe("AgentChatPanel autoPrompt & context binding", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("creates a focused thread and automatically sends initial recommendation prompt", async () => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/agent/threads") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            thread_id: "th-1",
+            dataset_id: "ds-1",
+            dataset_version_id: "ver-1",
+            focus_recommendation_id: "rec-1",
+            title: "Review: Drop duplicates",
+            provider_name: "gemini",
+            model_name: "gemini-2.5-flash",
+            created_at: "2026-12-06T10:00:00Z",
+            updated_at: "2026-12-06T10:00:00Z",
+            messages: [],
+          }),
+          { status: 201 },
+        );
+      }
+      if (url.endsWith("/agent/threads/th-1/messages") && init?.method === "POST") {
+        const userMsg = {
+          message_id: "m-1",
+          thread_id: "th-1",
+          role: "user",
+          content: "Explain Drop duplicates",
+          tool_events: [],
+          proposed_recommendation_ids: [],
+          pending_action: null,
+          created_at: "2026-12-06T10:00:01Z",
+        };
+        const botMsg = {
+          message_id: "m-2",
+          thread_id: "th-1",
+          role: "assistant",
+          content: "This removes 2 exact duplicate rows safely.",
+          tool_events: [{ name: "sample_dataset_rows", summary: "Sampled 10 rows from v1" }],
+          proposed_recommendation_ids: [],
+          pending_action: {
+            recommendation_id: "rec-1",
+            validation_id: "val-1",
+            expected_version_id: "ver-1",
+            title: "Drop duplicates",
+            operation_kind: "drop_duplicates",
+            summary: "Removes 2 duplicate rows.",
+            affected_rows: 2,
+          },
+          created_at: "2026-12-06T10:00:02Z",
+        };
+        return new Response(
+          JSON.stringify({
+            thread: {
+              thread_id: "th-1",
+              dataset_id: "ds-1",
+              dataset_version_id: "ver-1",
+              focus_recommendation_id: "rec-1",
+              title: "Review: Drop duplicates",
+              provider_name: "gemini",
+              model_name: "gemini-2.5-flash",
+              created_at: "2026-12-06T10:00:00Z",
+              updated_at: "2026-12-06T10:00:02Z",
+              messages: [userMsg, botMsg],
+            },
+            user_message: userMsg,
+            assistant_message: botMsg,
+            updated_recommendations: [],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ messages: [] }), { status: 200 });
+    });
+
+    renderWithQuery(
+      <AgentChatPanel
+        datasetId="ds-1"
+        datasetName="currencies"
+        versionId="ver-1"
+        versionNumber={1}
+        focusRecommendationId="rec-1"
+        focusRecommendationTitle="Drop duplicates"
+        autoPrompt="Explain Drop duplicates"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("This removes 2 exact duplicate rows safely."),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /Confirm & apply/i })).toBeInTheDocument();
   });
 });

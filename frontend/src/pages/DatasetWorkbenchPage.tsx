@@ -67,6 +67,8 @@ export default function DatasetWorkbenchPage() {
     : "profile";
   const focusedColumn = searchParams.get("column");
   const focusedFindingId = searchParams.get("finding");
+  const focusedRecId = searchParams.get("rec");
+  const shouldAutoPrompt = searchParams.get("autoprompt") === "1";
 
   const datasetQuery = useDataset(datasetId);
   const versionsQuery = useDatasetVersions(datasetId);
@@ -467,10 +469,28 @@ export default function DatasetWorkbenchPage() {
         {activeTab === "ai" && (
           <AIReasoningTab
             datasetId={datasetId}
+            datasetName={dataset.name}
+            versionId={activeVersion?.id}
+            versionNumber={activeVersion?.version_number}
             detectionsReady={detectionsReady}
             findings={activeFindings}
+            recommendations={recommendationsQuery.data?.items ?? []}
+            focusRecommendationId={focusedRecId}
+            autoPrompt={(() => {
+              if (!shouldAutoPrompt || !focusedRecId) return null;
+              const rec = (recommendationsQuery.data?.items ?? []).find(
+                (r) => r.recommendation_id === focusedRecId,
+              );
+              if (!rec) {
+                return `Explain recommendation ${focusedRecId} for dataset "${dataset.name}" and review its validated impact before I apply it.`;
+              }
+              return `Explain recommendation "${rec.title}" (${rec.operation?.kind ?? rec.kind}) for dataset "${dataset.name}" and review its validated impact before I apply it.`;
+            })()}
             onInspectFinding={(findingId) =>
-              setTab("findings", { finding: findingId, column: null })
+              setTab("findings", { finding: findingId, column: null, rec: null, autoprompt: null })
+            }
+            onOpenRecommendations={() =>
+              setTab("recommendations", { rec: null, autoprompt: null })
             }
           />
         )}
@@ -485,6 +505,14 @@ export default function DatasetWorkbenchPage() {
               setTab("findings", { finding: findingId, column: null })
             }
             onOpenVersions={() => setTab("versions", { column: null, finding: null })}
+            onDiscussRecommendation={(rec) =>
+              setTab("ai", {
+                rec: rec.recommendation_id,
+                autoprompt: "1",
+                column: null,
+                finding: null,
+              })
+            }
           />
         )}
 
