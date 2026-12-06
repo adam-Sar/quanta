@@ -87,7 +87,7 @@ export default function DatasetWorkbenchPage() {
     !activeVersion || !latestVersion || activeVersion.id === latestVersion.id;
 
   const profileQuery = useDatasetProfile(datasetId, activeVersionId, isLatestVersion);
-  const findingsQuery = useDatasetFindings(datasetId, 1);
+  const findingsQuery = useDatasetFindings(datasetId, 1, activeVersionId || undefined);
   const scoreQuery = useDatasetScore(datasetId, activeVersionId, isLatestVersion);
   const interpretationsQuery = useInterpretations(datasetId);
   const recommendationsQuery = useRecommendations(datasetId);
@@ -166,7 +166,13 @@ export default function DatasetWorkbenchPage() {
 
   const dataset = datasetQuery.data;
   const profileReady = Boolean(profileQuery.data) && !isNotReadyConflict(profileQuery.error);
-  const findingsCount = findingsQuery.data?.pagination.total_items ?? 0;
+  const activeProfileId = profileQuery.data?.profile_id;
+  const activeFindings = (findingsQuery.data?.items ?? []).filter((f) =>
+    activeProfileId ? f.profile_id === activeProfileId : true,
+  );
+  const findingsCount = activeProfileId
+    ? activeFindings.length
+    : (findingsQuery.data?.pagination.total_items ?? 0);
   const detectionsReady = findingsQuery.isSuccess && findingsCount > 0;
   const scoreReady = Boolean(scoreQuery.data) && !isNotReadyConflict(scoreQuery.error);
   const aiReady = (interpretationsQuery.data?.items.length ?? 0) > 0;
@@ -426,7 +432,7 @@ export default function DatasetWorkbenchPage() {
             profile={profileQuery.data}
             profileLoading={profileQuery.isLoading}
             profileError={profileQuery.error}
-            findings={findingsQuery.data?.items ?? []}
+            findings={activeFindings}
             initialColumn={focusedColumn}
             onRunProfile={() => mutations.runProfile.mutate()}
             isRunningProfile={mutations.runProfile.isPending}
@@ -440,6 +446,8 @@ export default function DatasetWorkbenchPage() {
         {activeTab === "findings" && (
           <FindingsTab
             datasetId={datasetId}
+            versionId={activeVersionId || undefined}
+            activeProfileId={activeProfileId}
             isLatestVersion={isLatestVersion}
             profileReady={profileReady}
             initialColumnFilter={focusedColumn}
@@ -463,7 +471,7 @@ export default function DatasetWorkbenchPage() {
           <AIReasoningTab
             datasetId={datasetId}
             detectionsReady={detectionsReady}
-            findings={findingsQuery.data?.items ?? []}
+            findings={activeFindings}
             onInspectFinding={(findingId) =>
               setTab("findings", { finding: findingId, column: null })
             }

@@ -34,7 +34,8 @@ export const queryKeys = {
   profile: (id: string, versionId?: string) =>
     ["dataset", id, "profile", versionId ?? "latest"] as const,
   profiles: (id: string) => ["dataset", id, "profiles"] as const,
-  findings: (id: string, page: number) => ["dataset", id, "findings", page] as const,
+  findings: (id: string, page: number, versionId?: string) =>
+    ["dataset", id, "findings", page, versionId ?? "all"] as const,
   score: (id: string, versionId?: string) =>
     ["dataset", id, "score", versionId ?? "latest"] as const,
   scores: (id: string) => ["dataset", id, "scores"] as const,
@@ -128,10 +129,14 @@ export function useDatasetProfile(
   });
 }
 
-export function useDatasetFindings(datasetId: string, page = 1) {
+export function useDatasetFindings(
+  datasetId: string,
+  page = 1,
+  versionId?: string,
+) {
   return useQuery({
-    queryKey: queryKeys.findings(datasetId, page),
-    queryFn: () => findingsApi.list(datasetId, page, 200),
+    queryKey: queryKeys.findings(datasetId, page, versionId),
+    queryFn: () => findingsApi.list(datasetId, page, 200, versionId),
     enabled: Boolean(datasetId),
     retry: retryUnlessMissingOrConflict,
   });

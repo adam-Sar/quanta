@@ -77,10 +77,18 @@ export const findingsApi = {
     requestJson<DetectionRunResponse>(`/datasets/${datasetId}/detections`, {
       method: "POST",
     }),
-  list: (datasetId: string, page = 1, pageSize = 200) =>
-    requestJson<FindingListResponse>(
-      withPage(`/datasets/${datasetId}/detections`, page, pageSize),
-    ),
+  list: (datasetId: string, page = 1, pageSize = 200, versionId?: string) => {
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+    });
+    if (versionId) {
+      params.set("version_id", versionId);
+    }
+    return requestJson<FindingListResponse>(
+      `/datasets/${datasetId}/detections?${params.toString()}`,
+    );
+  },
 };
 
 export const scoresApi = {

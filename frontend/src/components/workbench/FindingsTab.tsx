@@ -28,6 +28,8 @@ import { cn, formatNumber } from "@/lib/utils";
 
 interface FindingsTabProps {
   datasetId: string;
+  versionId?: string;
+  activeProfileId?: string;
   isLatestVersion: boolean;
   profileReady: boolean;
   initialColumnFilter: string | null;
@@ -55,6 +57,8 @@ const KINDS: Array<"all" | FindingKind> = [
 
 export default function FindingsTab({
   datasetId,
+  versionId,
+  activeProfileId,
   isLatestVersion,
   profileReady,
   initialColumnFilter,
@@ -68,10 +72,14 @@ export default function FindingsTab({
   const [columnFilter, setColumnFilter] = useState<string>(initialColumnFilter ?? "all");
   const [selectedFinding, setSelectedFinding] = useState<FindingResponse | null>(null);
 
-  const findingsQuery = useDatasetFindings(datasetId, page);
+  const findingsQuery = useDatasetFindings(datasetId, page, versionId);
   const { runDetections } = useDatasetMutations(datasetId);
 
-  const items = findingsQuery.data?.items ?? [];
+  const items = useMemo(() => {
+    const raw = findingsQuery.data?.items ?? [];
+    if (!activeProfileId) return raw;
+    return raw.filter((f) => f.profile_id === activeProfileId);
+  }, [findingsQuery.data?.items, activeProfileId]);
 
   useEffect(() => {
     if (initialColumnFilter) {
