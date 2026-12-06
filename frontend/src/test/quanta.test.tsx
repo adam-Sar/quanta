@@ -1,0 +1,497 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { QuantaApiError, requestJson } from "@/api/client";
+import type { DatasetProfileResponse, FindingResponse } from "@/api/types";
+import { ErrorBanner } from "@/components/common/ErrorBanner";
+import FindingsTab from "@/components/workbench/FindingsTab";
+import ProfileTab from "@/components/workbench/ProfileTab";
+import QualityScoreTab from "@/components/workbench/QualityScoreTab";
+import RecommendationsTab from "@/components/workbench/RecommendationsTab";
+import SystemOpsPage from "@/pages/SystemOpsPage";
+
+function renderWithQuery(ui: React.ReactNode) {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("Quanta API client & error envelope", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("injects X-Request-ID and normalizes standard backend error envelopes", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "upload_too_large",
+            message: "File exceeds configured cap.",
+            details: { max_size_bytes: 1024 },
+            request_id: "srv-req-123",
+          },
+        }),
+        {
+          status: 413,
+          headers: {
+            "Content-Type": "application/json",
+            "X-Request-ID": "srv-req-123",
+          },
+        },
+      ),
+    );
+
+    await expect(requestJson("/datasets")).rejects.toMatchObject({
+      name: "QuantaApiError",
+      status: 413,
+      code: "upload_too_large",
+      message: "File exceeds configured cap.",
+      requestId: "srv-req-123",
+    });
+
+    const calledInit = fetchSpy.mock.calls[0]?.[1];
+    const sentHeaders = new Headers(calledInit?.headers);
+    expect(sentHeaders.get("X-Request-ID")).toMatch(/^ui-/);
+  });
+
+  it("renders ErrorBanner with error code and request ID", () => {
+    const err = new QuantaApiError({
+      status: 409,
+      code: "dataset_not_profileable",
+      message: "Dataset has no active version.",
+      requestId: "req-abc-999",
+    });
+
+    render(<ErrorBanner error={err} title="Profile failed" />);
+    expect(screen.getByText("dataset_not_profileable")).toBeInTheDocument();
+    expect(screen.getByText("Dataset has no active version.")).toBeInTheDocument();
+    expect(screen.getByText("req-abc-999")).toBeInTheDocument();
+  });
+});
+
+describe("ProfileTab Kaggle split inspector", () => {
+  it("updates column deep-dive inspector when selecting another column", async () => {
+    const user = userEvent.setup();
+    const profile: DatasetProfileResponse = {
+      profile_id: "prof-1",
+      dataset_id: "ds-1",
+      dataset_version_id: "ver-1",
+      sample_size: 1000,
+      sampled: "full",
+      started_at: "2026-07-30T09:05:00Z",
+      completed_at: "2026-07-30T09:05:01Z",
+      duration_ms: 142,
+      columns: [
+        {
+          name: "customer_id",
+          ordinal_position: 1,
+          metrics: {
+            physical_type: "Int64",
+            sample_size: 1000,
+            non_null_count: 1000,
+            null_count: 0,
+            null_rate: 0,
+            distinct_count: 1000,
+            distinct_rate: 1,
+            top_values: [{ value: "101", count: 1, frequency: 0.001 }],
+            numeric: { min: 1, max: 1000, mean: 500.5, median: 500.5, std: 288.8, sum: 500500 },
+            temporal: { min: null, max: null },
+            string_length: { min: null, max: null, mean: null },
+          },
+        },
+        {
+          name: "email",
+          ordinal_position: 2,
+          metrics: {
+            physical_type: "String",
+            sample_size: 1000,
+            non_null_count: 750,
+            null_count: 250,
+            null_rate: 0.25,
+            distinct_count: 740,
+            distinct_rate: 0.74,
+            top_values: [{ value: "alice@example.com", count: 12, frequency: 0.012 }],
+            numeric: { min: null, max: null, mean: null, median: null, std: null, sum: null },
+            temporal: { min: null, max: null },
+            string_length: { min: 8, max: 42, mean: 21.4 },
+          },
+        },
+      ],
+    };
+
+    renderWithQuery(
+      <ProfileTab
+        datasetId="ds-1"
+        version={null}
+        isLatestVersion={true}
+        profile={profile}
+        profileLoading={false}
+        profileError={null}
+        findings={[]}
+        initialColumn={null}
+        onRunProfile={() => {}}
+        isRunningProfile={false}
+        onOpenFindingsForColumn={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("Column #1")).toBeInTheDocument();
+    await user.click(screen.getByText("email"));
+    expect(screen.getByText("Column #2")).toBeInTheDocument();
+    expect(screen.getByText("alice@example.com")).toBeInTheDocument();
+  });
+});
+
+describe("FindingsTab filtering", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("filters rendered findings by search text", async () => {
+    const user = userEvent.setup();
+    const findings: FindingResponse[] = [
+      {
+        finding_id: "f-1",
+        dataset_id: "ds-1",
+        dataset_version_id: "ver-1",
+        profile_id: "prof-1",
+        kind: "missingness",
+        severity: "high",
+        column_name: "email",
+        metric: "null_rate",
+        value: 0.62,
+        threshold: 0.5,
+        description: "Column email has 62% null values.",
+        details: {},
+      },
+      {
+        finding_id: "f-2",
+        dataset_id: "ds-1",
+        dataset_version_id: "ver-1",
+        profile_id: "prof-1",
+        kind: "outlier",
+        severity: "medium",
+        column_name: "age",
+        metric: "iqr_outlier_rate",
+        value: 0.14,
+        threshold: 0.05,
+        description: "Column age contains extreme values.",
+        details: {},
+      },
+    ];
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          items: findings,
+          pagination: { page: 1, page_size: 200, total_items: 2, total_pages: 1 },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    renderWithQuery(
+      <FindingsTab
+        datasetId="ds-1"
+        isLatestVersion={true}
+        profileReady={true}
+        initialColumnFilter={null}
+        initialFindingId={null}
+        onInspectColumn={() => {}}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Column email has 62% null values.")).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByPlaceholderText("Filter findings"), "age");
+    expect(
+      screen.queryByText("Column email has 62% null values."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Column age contains extreme values.")).toBeInTheDocument();
+  });
+});
+
+describe("QualityScoreTab dual-confidence audit", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders score, grade, and distinct detection vs data-error confidences", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/score")) {
+        return new Response(
+          JSON.stringify({
+            score_id: "score-1",
+            dataset_id: "ds-1",
+            dataset_version_id: "ver-1",
+            profile_id: "prof-1",
+            finding_count: 1,
+            score: 82.4,
+            grade: "B",
+            formula_version: "task5-1.0",
+            created_at: "2026-07-30T09:30:00Z",
+            components: {
+              by_kind: {
+                missingness: {
+                  count: 1,
+                  penalty_total: 0.35,
+                  penalty_normalized: 0.176,
+                },
+              },
+              by_severity: {
+                high: {
+                  count: 1,
+                  penalty_total: 0.35,
+                  penalty_normalized: 0.176,
+                },
+              },
+              by_column: {
+                email: {
+                  count: 1,
+                  penalty_total: 0.35,
+                  penalty_normalized: 0.176,
+                },
+              },
+              overall_penalty_total: 0.35,
+              overall_penalty_normalized: 0.176,
+              column_count: 5,
+              per_finding: [
+                {
+                  kind: "missingness",
+                  severity: "high",
+                  column_name: "email",
+                  metric: "null_rate",
+                  value: 0.62,
+                  threshold: 0.5,
+                  detection_confidence: 0.24,
+                  data_error_confidence: 0.83,
+                  penalty: 0.1494,
+                },
+              ],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          items: [],
+          pagination: { page: 1, page_size: 50, total_items: 0, total_pages: 0 },
+        }),
+        { status: 200 },
+      );
+    });
+
+    renderWithQuery(
+      <QualityScoreTab
+        datasetId="ds-1"
+        versionId="ver-1"
+        isLatestVersion={true}
+        detectionsReady={true}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("82.40")).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText("Quality grade B")).toBeInTheDocument();
+    expect(screen.getByText("24%")).toBeInTheDocument();
+    expect(screen.getByText("83%")).toBeInTheDocument();
+  });
+});
+
+describe("RecommendationsTab preview-only guardrail", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps Apply disabled and shows deterministic validation dry-run impact", async () => {
+    const user = userEvent.setup();
+    const persistedValidations: unknown[] = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/recommendations?") && (!init?.method || init.method === "GET")) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                recommendation_id: "rec-1",
+                dataset_id: "ds-1",
+                profile_id: "prof-1",
+                kind: "missingness_treatment",
+                severity: "high",
+                title: "Drop sparse column email",
+                rationale: "Null rate exceeds threshold.",
+                affected_columns: ["email"],
+                supporting_finding_ids: ["find-1"],
+                confidence: 0.72,
+                priority: 31,
+                operation: {
+                  kind: "drop_column",
+                  params: { column: "email", strategy: "drop" },
+                  preview_only: true,
+                },
+                formula_version: "task8-1.0",
+                components: {},
+                created_at: "2026-07-30T11:00:00Z",
+              },
+            ],
+            pagination: { page: 1, page_size: 50, total_items: 1, total_pages: 1 },
+          }),
+          { status: 200 },
+        );
+      }
+
+      if (url.endsWith("/validate") && init?.method === "POST") {
+        const created = {
+          validation_id: "val-1",
+          dataset_id: "ds-1",
+          dataset_version_id: "ver-1",
+          profile_id: "prof-1",
+          recommendation_id: "rec-1",
+          operation_kind: "drop_column",
+          status: "valid",
+          title: "Preview drop_column",
+          rationale: "1 column would be removed.",
+          impact: {
+            affected_rows: null,
+            affected_columns: ["email"],
+            summary: "1 column would be removed; 0 unexpected side effects.",
+            unexpected_side_effects: [],
+          },
+          components: {},
+          formula_version: "task9-1.0",
+          created_at: "2026-07-30T12:00:00Z",
+        };
+        persistedValidations.unshift(created);
+        return new Response(JSON.stringify(created), { status: 201 });
+      }
+
+      return new Response(
+        JSON.stringify({
+          items: persistedValidations,
+          pagination: {
+            page: 1,
+            page_size: 20,
+            total_items: persistedValidations.length,
+            total_pages: persistedValidations.length > 0 ? 1 : 0,
+          },
+        }),
+        { status: 200 },
+      );
+    });
+
+    renderWithQuery(
+      <RecommendationsTab
+        datasetId="ds-1"
+        detectionsReady={true}
+        onInspectFinding={() => {}}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Drop sparse column email").length).toBeGreaterThan(0);
+    });
+
+    const applyBtn = screen.getByRole("button", { name: /Apply transformation/i });
+    expect(applyBtn).toBeDisabled();
+
+    const validateBtn = screen.getByRole("button", { name: /Validate impact/i });
+    await user.click(validateBtn);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("1 column would be removed; 0 unexpected side effects."),
+      ).toBeInTheDocument();
+    });
+  });
+});
+
+describe("SystemOpsPage metrics contract", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders summary latency and reversed recent observations from GET /metrics", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/health/ready")) {
+        return new Response(
+          JSON.stringify({
+            status: "ready",
+            checks: { database: "up" },
+            timestamp: "2026-07-30T12:00:00Z",
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/limits")) {
+        return new Response(
+          JSON.stringify({
+            rate_limit_capacity: 120,
+            rate_limit_window_seconds: 60,
+            max_request_bytes: 1048576,
+            max_upload_size_bytes: 262144000,
+            request_budget_ms: 15000,
+            metrics_buffer_capacity: 256,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          capacity: 256,
+          size: 2,
+          summary: {
+            total_requests: 14,
+            average_ms: 12.345,
+            min_ms: 1.2,
+            max_ms: 48.9,
+            by_status: { 200: 14 },
+            by_path: { "/datasets": 10 },
+          },
+          recent: [
+            {
+              method: "GET",
+              path: "/datasets",
+              status_code: 200,
+              duration_ms: 10.5,
+              observed_at: 100,
+              request_id: "ui-1",
+            },
+            {
+              method: "POST",
+              path: "/datasets/1/profile",
+              status_code: 201,
+              duration_ms: 48.9,
+              observed_at: 101,
+              request_id: "ui-2",
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    });
+
+    renderWithQuery(<SystemOpsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("14")).toBeInTheDocument();
+    });
+    expect(screen.getByText("12 ms")).toBeInTheDocument();
+    expect(screen.getByText("Max 49 ms")).toBeInTheDocument();
+    expect(screen.getByText("/datasets/1/profile")).toBeInTheDocument();
+  });
+});
