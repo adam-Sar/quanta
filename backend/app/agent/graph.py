@@ -43,14 +43,15 @@ class AgentGraphState(TypedDict):
 
 
 def build_gemini_chat_model(*, api_key: str, model_name: str) -> BaseChatModel:
-    """Construct the LangChain Gemini chat model."""
+    """Construct the LangChain Gemini chat model with bounded timeout and retries."""
 
     from langchain_google_genai import ChatGoogleGenerativeAI
 
     return ChatGoogleGenerativeAI(
         model=model_name,
         google_api_key=api_key,
-        temperature=0.1,
+        timeout=45,
+        max_retries=2,
     )
 
 

@@ -25,10 +25,10 @@ class InterpretationNotAvailableError(AIError):
 class ProviderError(AIError):
     """Raised when the configured LLM provider fails or returns garbage."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, message: str | None = None) -> None:
         super().__init__(
             code="ai_provider_error",
-            message="The AI provider failed to produce a valid interpretation.",
+            message=message or "The AI provider failed to produce a valid interpretation.",
             status_code=HTTPStatus.BAD_GATEWAY,
             details={"reason": reason},
         )

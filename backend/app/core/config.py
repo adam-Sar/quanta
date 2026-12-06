@@ -136,7 +136,7 @@ class Settings(BaseSettings):
     llm_provider: str | None = None
     llm_api_key: SecretStr | None = Field(default=None, repr=False)
     gemini_api_key: SecretStr | None = Field(default=None, repr=False)
-    llm_model: str | None = "gemini-2.5-flash"
+    llm_model: str | None = "gemini-3.5-flash-lite"
     agent_max_tool_steps: int = Field(default=8, ge=1, le=20)
     redis_url: str | None = Field(default=None, repr=False)
 

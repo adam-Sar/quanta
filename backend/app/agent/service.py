@@ -16,6 +16,7 @@ from app.agent.tools import (
     build_agent_context_summary,
     build_agent_tools,
 )
+from app.ai.exceptions import ProviderError
 from app.core.config import Settings
 from app.core.exceptions import ApplicationError
 from app.db.models.agent_thread import AgentMessage, AgentThread
@@ -55,7 +56,7 @@ class AgentService:
         if self._chat_model_override is not None:
             return ("test_fake", "fake-model", self._chat_model_override)
         provider = self.settings.resolved_llm_provider
-        model_name = self.settings.llm_model or "gemini-2.5-flash"
+        model_name = self.settings.llm_model or "gemini-3.5-flash-lite"
         api_key = self.settings.resolved_gemini_api_key
         if provider == "gemini" and api_key:
             return (
@@ -195,15 +196,33 @@ class AgentService:
             acc=acc,
         )
         provider_name, model_name, chat_model = self._resolve_model()
-        reply_text = run_agent_chat_turn(
-            chat_model=chat_model,
-            tools=tools,
-            context_summary=context_summary,
-            history_messages=history_messages,
-            user_content=content.strip(),
-            max_tool_steps=self.settings.agent_max_tool_steps,
-            acc=acc,
-        )
+        try:
+            reply_text = run_agent_chat_turn(
+                chat_model=chat_model,
+                tools=tools,
+                context_summary=context_summary,
+                history_messages=history_messages,
+                user_content=content.strip(),
+                max_tool_steps=self.settings.agent_max_tool_steps,
+                acc=acc,
+            )
+        except ApplicationError:
+            raise
+        except Exception as exc:
+            self.session.rollback()
+            logger.warning(
+                "agent_provider_turn_failed",
+                extra={
+                    "thread_id": str(thread.id),
+                    "model": model_name,
+                    "error_type": type(exc).__name__,
+                },
+            )
+            detail = str(exc).strip() or type(exc).__name__
+            raise ProviderError(
+                reason=detail[:500],
+                message=f"AI model '{model_name}' failed to respond: {detail[:220]}",
+            ) from exc
 
         assistant_msg = AgentMessage(
             thread_id=thread.id,

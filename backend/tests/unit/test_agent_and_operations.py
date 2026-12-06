@@ -94,6 +94,7 @@ class _FakeToolCallingChatModel(BaseChatModel):
 
     responses: list[AIMessage]
     idx: int = 0
+    fail_with: str | None = None
 
     @property
     def _llm_type(self) -> str:
@@ -109,6 +110,8 @@ class _FakeToolCallingChatModel(BaseChatModel):
         run_manager: Any = None,
         **kwargs: Any,
     ) -> ChatResult:
+        if self.fail_with is not None:
+            raise RuntimeError(self.fail_with)
         msg = self.responses[min(self.idx, len(self.responses) - 1)]
         self.idx += 1
         return ChatResult(generations=[ChatGeneration(message=msg)])
@@ -437,3 +440,19 @@ def test_agent_tools_and_api_routes(
     )
     assert msg_resp.status_code == 200
     assert "orders" in msg_resp.json()["assistant_message"]["content"]
+
+    app.dependency_overrides[get_agent_service] = lambda: AgentService(
+        session=session,
+        settings=settings,
+        chat_model_override=_FakeToolCallingChatModel(
+            responses=[],
+            fail_with="504 DEADLINE_EXCEEDED",
+        ),
+    )
+    err_resp = client.post(
+        f"/agent/threads/{thread_id}/messages",
+        json={"content": "Trigger provider failure"},
+    )
+    assert err_resp.status_code == 502
+    assert err_resp.json()["error"]["code"] == "ai_provider_error"
+    assert "DEADLINE_EXCEEDED" in err_resp.json()["error"]["message"]
