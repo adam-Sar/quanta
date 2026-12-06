@@ -1,33 +1,50 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
-// Vite dev server proxies the FastAPI backend on :8000 so the browser
-// does not need CORS. The backend does not declare an Allow-Origin yet.
-const BACKEND = process.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "src"),
+      "@": path.resolve(__dirname, "./src"),
     },
   },
   server: {
+    host: "localhost",
     port: 5173,
-    // Bind to loopback only. `host: true` makes Vite listen on every
-    // interface (0.0.0.0), which on WSL2/Docker-Desktop setups
-    // resolves `localhost` to a different IP than where the WS server
-    // actually listens, breaking HMR's token-based WebSocket auth
-    // ("WebSocket connection to ws://localhost:5173/?token=...
-    // failed"). 127.0.0.1 keeps both the HTTP and WS paths on the same
-    // host the browser uses.
-    host: "127.0.0.1",
+    hmr: {
+      host: "localhost",
+      port: 5173,
+    },
     proxy: {
       "/api": {
-        target: BACKEND,
+        target: process.env.VITE_PROXY_TARGET ?? "http://127.0.0.1:8000",
         changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/api/, ""),
+        rewrite: (reqPath) => reqPath.replace(/^\/api/, ""),
+      },
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": ["react", "react-dom", "react-router-dom"],
+          tanstack: ["@tanstack/react-query", "@tanstack/react-table"],
+          recharts: ["recharts"],
+          radix: [
+            "@radix-ui/react-dialog",
+            "@radix-ui/react-popover",
+            "@radix-ui/react-select",
+            "@radix-ui/react-slot",
+            "@radix-ui/react-tabs",
+            "@radix-ui/react-tooltip",
+          ],
+          motion: ["motion"],
+        },
       },
     },
   },

@@ -1,0 +1,94 @@
+/*
+ * Quanta Design System Tokens
+ * Three-layer architecture: Primitive -> Semantic -> Component
+ * All-light Kaggle-inspired neutral ramp with cobalt accent.
+ */
+
+:root {
+  /* 1. Primitive tokens */
+  --q-slate-50: #f8fafc;
+  --q-slate-100: #f1f5f9;
+  --q-slate-200: #e2e8f0;
+  --q-slate-300: #cbd5e1;
+  --q-slate-400: #94a3b8;
+  --q-slate-500: #64748b;
+  --q-slate-600: #475569;
+  --q-slate-700: #334155;
+  --q-slate-800: #1e293b;
+  --q-slate-900: #0f172a;
+  --q-white: #ffffff;
+
+  --q-cobalt-50: #eff6ff;
+  --q-cobalt-100: #dbeafe;
+  --q-cobalt-500: #2563eb;
+  --q-cobalt-600: #1d4ed8;
+  --q-cobalt-700: #1e40af;
+
+  --q-sky-50: #f0f9ff;
+  --q-sky-100: #e0f2fe;
+  --q-sky-600: #0284c7;
+  --q-sky-700: #0369a1;
+
+  --q-green-50: #f0fdf4;
+  --q-green-600: #16a34a;
+  --q-green-700: #15803d;
+
+  --q-amber-50: #fffbeb;
+  --q-amber-600: #d97706;
+  --q-amber-700: #b45309;
+
+  --q-orange-50: #fff7ed;
+  --q-orange-600: #ea580c;
+  --q-orange-700: #c2410c;
+
+  --q-red-50: #fef2f2;
+  --q-red-600: #dc2626;
+  --q-red-700: #b91c1c;
+
+  --q-font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --q-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* 2. Semantic tokens */
+  --bg-canvas: var(--q-slate-50);
+  --bg-surface: var(--q-white);
+  --bg-raised: var(--q-slate-100);
+  --bg-hover: #f4f7fb;
+  --bg-active-row: var(--q-sky-50);
+
+  --text-primary: var(--q-slate-900);
+  --text-secondary: var(--q-slate-600);
+  --text-muted: var(--q-slate-500);
+
+  --border-hairline: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.14);
+
+  --accent-primary: var(--q-cobalt-600);
+  --accent-primary-hover: var(--q-cobalt-700);
+  --accent-primary-fg: var(--q-white);
+  --accent-subtle: var(--q-sky-50);
+  --accent-data: var(--q-sky-600);
+
+  --status-success: var(--q-green-700);
+  --status-success-bg: var(--q-green-50);
+  --status-info: var(--q-sky-700);
+  --status-info-bg: var(--q-sky-50);
+  --status-warning: var(--q-amber-700);
+  --status-warning-bg: var(--q-amber-50);
+  --status-high: var(--q-orange-700);
+  --status-high-bg: var(--q-orange-50);
+  --status-critical: var(--q-red-600);
+  --status-critical-bg: var(--q-red-50);
+
+  /* 3. Component tokens */
+  --radius-tag: 4px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-popover: 0 8px 24px rgba(15, 23, 42, 0.08);
+
+  --ease-quanta: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-medium: 220ms;
+}
