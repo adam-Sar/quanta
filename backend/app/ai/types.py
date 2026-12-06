@@ -36,6 +36,7 @@ class ProviderKind(StrEnum):
     """Provider identifiers persisted on every interpretation row."""
 
     NOOP = "noop"
+    GEMINI = "gemini"
     OPENAI_COMPATIBLE = "openai_compatible"
     LOCAL = "local"
 

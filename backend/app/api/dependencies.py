@@ -8,6 +8,8 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.agent.service import AgentService
+from app.ai.protocols import LLMProvider
+from app.ai.providers.gemini import GeminiProvider
 from app.ai.providers.noop import NoopProvider
 from app.ai.service import ReasoningService
 from app.core.config import Settings, get_settings
@@ -124,10 +126,20 @@ def get_reasoning_service(
 ) -> ReasoningService:
     """Compose the Task 7 AI reasoning service with persistence."""
 
+    provider: LLMProvider
+    api_key = settings.resolved_gemini_api_key
+    if settings.resolved_llm_provider == "gemini" and api_key:
+        provider = GeminiProvider(
+            api_key=api_key,
+            model_name=settings.llm_model or "gemini-3.5-flash-lite",
+        )
+    else:
+        provider = NoopProvider()
+
     return ReasoningService(
         session=session,
         repository=AIInterpretationRepository(session),
-        provider=NoopProvider(),
+        provider=provider,
         settings=settings,
     )
 

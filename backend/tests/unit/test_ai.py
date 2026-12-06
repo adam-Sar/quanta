@@ -373,3 +373,26 @@ def test_reasoning_service_list_for_dataset_paginates(
     items_rest, total_rest = service.list_for_dataset(dataset_id, offset=2, limit=2)
     assert total_rest == 3
     assert len(items_rest) == 1
+
+
+def test_get_reasoning_service_selects_gemini_when_configured(session: Session) -> None:
+    from app.ai.providers.gemini import GeminiProvider
+    from app.api.dependencies import get_reasoning_service
+
+    gemini_settings = Settings(
+        _env_file=None,
+        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+        llm_provider="gemini",
+        llm_api_key="test-key",
+        llm_model="gemini-3.5-flash-lite",
+    )
+    svc_gemini = get_reasoning_service(session=session, settings=gemini_settings)
+    assert isinstance(svc_gemini.provider, GeminiProvider)
+    assert svc_gemini.provider.model_name == "gemini-3.5-flash-lite"
+
+    noop_settings = Settings(
+        _env_file=None,
+        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+    )
+    svc_noop = get_reasoning_service(session=session, settings=noop_settings)
+    assert isinstance(svc_noop.provider, NoopProvider)

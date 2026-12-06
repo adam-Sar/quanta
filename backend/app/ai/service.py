@@ -230,7 +230,7 @@ class ReasoningService:
                 category=h.category,
                 summary=h.summary,
                 affected_columns=tuple(h.affected_columns),
-                supporting_finding_ids=tuple(UUID(value) for value in h.supporting_finding_ids),
+                supporting_finding_ids=_parse_uuids(h.supporting_finding_ids),
                 confidence=h.confidence,
             )
             for h in response.hypotheses
@@ -283,6 +283,16 @@ class ReasoningService:
             raise
         self.session.refresh(row)
         return row
+
+
+def _parse_uuids(values: Sequence[str]) -> tuple[UUID, ...]:
+    parsed: list[UUID] = []
+    for raw in values:
+        try:
+            parsed.append(UUID(str(raw)))
+        except ValueError:
+            continue
+    return tuple(parsed)
 
 
 def to_persisted_interpretation(row: AIInterpretation) -> PersistedInterpretation:
