@@ -197,7 +197,8 @@ def _column_rare_count(frame: Any, column: str, min_count: int) -> int:
         return 0
     series = frame[column]
     try:
-        value_counts = series.value_counts()
+        target = series.rename("__value") if hasattr(series, "rename") else series
+        value_counts = target.value_counts()
     except (AttributeError, TypeError, ValueError):
         return 0
     try:

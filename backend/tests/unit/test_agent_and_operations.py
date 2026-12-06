@@ -467,3 +467,33 @@ def test_agent_tools_and_api_routes(
     assert err_resp.status_code == 502
     assert err_resp.json()["error"]["code"] == "ai_provider_error"
     assert "DEADLINE_EXCEEDED" in err_resp.json()["error"]["message"]
+
+
+def test_column_named_count_profiles_and_transforms_without_duplicate_error(
+    session: Session,
+    settings: Settings,
+) -> None:
+    ds_id, _, _ = _ingest_csv(
+        session,
+        settings,
+        name="outliers_ranking",
+        csv_bytes=b"item,count\na,1\nb,1\nc,2\n",
+    )
+    prof_svc = ProfilingService(
+        session=session,
+        repository=ProfileRepository(session),
+        storage=LocalFileStorage(settings.storage_path),
+        profiler=DatasetProfiler(sample_size=100, csv_infer_length=100, top_values_limit=10),
+        settings=settings,
+    )
+    profile = prof_svc.profile_latest_version(ds_id)
+    count_col = next(c for c in profile.columns if c.name == "count")
+    assert count_col.metrics["top_values"]
+
+    grouped = apply_operation_to_frame(
+        pl.DataFrame({"count": ["a", "a", "rare"]}),
+        operation_kind=OperationKind.GROUP_RARE_CATEGORICAL,
+        params={"column": "count", "min_count": 2, "bucket_label": "Other"},
+        affected_columns=("count",),
+    )
+    assert grouped["count"].to_list() == ["a", "a", "Other"]

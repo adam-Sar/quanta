@@ -150,10 +150,10 @@ def apply_operation_to_frame(
         min_count = max(1, int(params.get("min_count", 5)))
         keep_values = {str(v) for v in (params.get("keep_values") or ())}
         bucket_label = str(params.get("bucket_label") or "Other")
-        counts = frame[col].drop_nulls().value_counts()
+        counts = frame[col].drop_nulls().rename("__value").value_counts()
         rare_values = [
             v
-            for v in counts.filter(pl.col("count") < min_count)[col].cast(pl.String).to_list()
+            for v in counts.filter(pl.col("count") < min_count)["__value"].cast(pl.String).to_list()
             if v not in keep_values
         ]
         if not rare_values:

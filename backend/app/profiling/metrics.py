@@ -97,7 +97,7 @@ def _top_values(
     if cleaned.len() == 0:
         return ()
     sample_size = cleaned.len()
-    frame = cleaned.value_counts()  # returns a DataFrame with [value, count]
+    frame = cleaned.rename("__value").value_counts()
     if frame.is_empty():
         return ()
     frame = frame.sort([str(frame.columns[1]), str(frame.columns[0])], descending=[True, False])

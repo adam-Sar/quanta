@@ -575,13 +575,14 @@ def build_agent_tools(
         counts = (
             frame[column]
             .drop_nulls()
+            .rename("__value")
             .value_counts()
             .sort("count", descending=not rare_first)
             .head(limit)
         )
         entries = [
-            {"value": json_safe_value(r[column]), "count": int(r["count"])}
-            for r in counts.to_dicts()
+            {"value": json_safe_value(r[0]), "count": int(r[1])}
+            for r in counts.iter_rows()
         ]
         acc.record(
             "inspect_value_distribution",
