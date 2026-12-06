@@ -182,18 +182,18 @@ export default function DatasetsCatalogPage() {
                         </div>
                       </Link>
                     </TableCell>
-                    <TableCell>{v ? <FormatBadge format={v.format} /> : "—"}</TableCell>
+                    <TableCell>{v ? <FormatBadge format={v.format} /> : "-"}</TableCell>
                     <TableCell className="font-mono text-[12px] text-[var(--text-secondary)] tabular-nums">
-                      {v ? `v${v.version_number}` : "—"}
+                      {v ? `v${v.version_number}` : "-"}
                     </TableCell>
                     <TableCell className="text-right font-mono text-[12px] tabular-nums">
-                      {v ? formatNumber(v.row_count) : "—"}
+                      {v ? formatNumber(v.row_count) : "-"}
                     </TableCell>
                     <TableCell className="text-right font-mono text-[12px] tabular-nums">
-                      {v ? formatNumber(v.column_count) : "—"}
+                      {v ? formatNumber(v.column_count) : "-"}
                     </TableCell>
                     <TableCell className="text-right font-mono text-[12px] tabular-nums text-[var(--text-secondary)]">
-                      {v ? formatBytes(v.size_bytes) : "—"}
+                      {v ? formatBytes(v.size_bytes) : "-"}
                     </TableCell>
                     <TableCell className="text-[12px] text-[var(--text-secondary)] whitespace-nowrap">
                       {formatRelativeTime(dataset.updated_at)}

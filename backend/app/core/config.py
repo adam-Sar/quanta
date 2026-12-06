@@ -15,9 +15,9 @@ _REPOSITORY_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 class Settings(BaseSettings):
     """Runtime settings.
 
-    Defaults make local development predictable, while every value can be overridden
-    through the environment. Secrets and connection strings are excluded from reprs.
-    """
+ Defaults make local development predictable, while every value can be overridden
+ through the environment. Secrets and connection strings are excluded from reprs.
+ """
 
     model_config = SettingsConfigDict(
         env_file=(Path.cwd() / ".env", _REPOSITORY_ENV_FILE),
@@ -56,14 +56,14 @@ class Settings(BaseSettings):
     )
     profile_null_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
 
-    # Task 5 scoring settings. The formula version is intentionally
+    # scoring settings. The formula version is intentionally
     # exposed so operators can verify which deterministic formula was
     # used for a given run.
     score_formula_version: str = Field(default="task5-1.0", min_length=1, max_length=64)
     score_normalization_divisor_floor: int = Field(default=1, ge=1, le=10_000)
     score_max_columns_for_normalization: int = Field(default=10_000, ge=1, le=1_000_000)
 
-    # Task 6 history settings. Thresholds default to the documented
+    # history settings. Thresholds default to the documented
     # values; bump ``HISTORY_FORMULA_VERSION`` when they change.
     history_formula_version: str = Field(default="task6-1.0", min_length=1, max_length=64)
     history_numeric_relative_change_medium: float = Field(default=0.20, ge=0.0, le=10.0)
@@ -74,16 +74,16 @@ class Settings(BaseSettings):
     history_score_delta_medium: float = Field(default=10.0, ge=0.0, le=100.0)
     history_score_delta_high: float = Field(default=20.0, ge=0.0, le=100.0)
 
-    # Task 7 AI reasoning settings. The default is the offline noop
+    # AI reasoning settings. The default is the offline noop
     # provider so tests and offline runs stay fast and deterministic.
     # ai_formula_version is persisted on every interpretation row for
     # audit. ai_max_findings_per_request bounds the prompt; real provider
-    # SDKs land in a later task.
+    
     ai_formula_version: str = Field(default="task7-1.0", min_length=1, max_length=64)
     ai_max_findings_per_request: int = Field(default=20, ge=1, le=200)
     ai_prompt_char_budget: int = Field(default=8_000, ge=256, le=131_072)
 
-    # Task 8 recommendations settings. The deterministic rule engine
+    # recommendations settings. The deterministic rule engine
     # is bounded by ``recommendation_max_per_run``; rows above the cap
     # are trimmed by descending priority so consumers always see the
     # most actionable subset first.
@@ -92,23 +92,23 @@ class Settings(BaseSettings):
     )
     recommendation_max_per_run: int = Field(default=50, ge=1, le=500)
 
-    # Task 9 validation settings. The deterministic preview engine
+    # validation settings. The deterministic preview engine
     # is bounded by ``profile_default_sample_rows`` (shared with the
-    # Task 3 profiler) so a pathological dataset cannot exhaust the
+    # profiler) so a pathological dataset cannot exhaust the
     # API worker's memory during a validation preview.
     validation_formula_version: str = Field(
         default="task9-1.0", min_length=1, max_length=64
     )
 
-    # Task 10 jobs settings. The jobs layer is the durable wrapper
-    # around the Task 2-9 analysis operations; the formula version is
+    # jobs settings. The jobs layer is the durable wrapper
+    # around the analysis operations; the formula version is
     # persisted on every ``Job`` row so a future task can audit
     # persisted rows against the active dispatcher.
     job_formula_version: str = Field(
         default="task10-1.0", min_length=1, max_length=64
     )
 
-    # Task 11 hardening settings. The rate limiter and request-budget
+    # hardening settings. The rate limiter and request-budget
     # guard are operator-facing knobs. ``rate_limit_capacity`` requests
     # per ``rate_limit_window_seconds`` are allowed per
     # ``(client_key, scope)``; ``request_budget_ms`` is the soft wall

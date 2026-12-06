@@ -1,8 +1,7 @@
-"""Deterministic validation preview engine (Task 9).
+"""Deterministic validation preview engine.
 
-The preview engine consumes a Task 8 ``Recommendation`` row, the
-matching dataset version's source file, and the latest Task 4
-findings; it then computes the projected impact of the
+The preview engine consumes a ``Recommendation`` row, the
+matching dataset version's source file, and the latest findings; it then computes the projected impact of the
 recommendation's constrained operation. The engine never mutates
 the source file; it only reads via ``polars.scan_csv`` /
 ``pyarrow.parquet`` and returns a deterministic ``ValidationImpact``
@@ -12,29 +11,29 @@ Per-operation behaviour
 ------------------------
 
 * ``impute_missing(column, strategy)``:
-  - Validates the source file is readable and the column exists.
-  - Projects the count of null values that would be imputed and the
-    resulting null count after the operation.
+ - Validates the source file is readable and the column exists.
+ - Projects the count of null values that would be imputed and the
+ resulting null count after the operation.
 * ``drop_column(column)``:
-  - Validates the column exists.
-  - Projects the new column count and the list of remaining columns.
+ - Validates the column exists.
+ - Projects the new column count and the list of remaining columns.
 * ``drop_duplicates``:
-  - Validates the source file is readable.
-  - Projects the count of exact-duplicate rows that would be removed.
+ - Validates the source file is readable.
+ - Projects the count of exact-duplicate rows that would be removed.
 * ``cap_outliers(column, threshold)``:
-  - Validates the column exists and is numeric.
-  - Projects the count of values that exceed the threshold and the
-    resulting value range.
+ - Validates the column exists and is numeric.
+ - Projects the count of values that exceed the threshold and the
+ resulting value range.
 * ``cast_type(column)``:
-  - Validates the column exists.
-  - Returns the source physical type and a placeholder projected
-    type; the actual apply call lands in a later task.
+ - Validates the column exists.
+ - Returns the source physical type and a placeholder projected
+
 * ``group_rare_categorical(column, min_count)``:
-  - Validates the column exists.
-  - Projects the count of rare categories that would be grouped into
-    an 'Other' bucket.
+ - Validates the column exists.
+ - Projects the count of rare categories that would be grouped into
+ an 'Other' bucket.
 * ``review``:
-  - Always valid, no projected impact.
+ - Always valid, no projected impact.
 
 The engine is intentionally bounded by ``profile_default_sample_rows``
 and ``profile_max_bytes_in_memory`` so a pathological dataset cannot
@@ -80,10 +79,10 @@ class ValidationPreview:
 def _safe_read_csv(path: Path, sample_size: int) -> Any:
     """Read a CSV with Polars and return a bounded LazyFrame.
 
-    Falls back to a quick ``head`` so even malformed inputs do not
-    crash the validation service. The ``sample_size`` argument is the
-    maximum number of rows the engine will materialise.
-    """
+ Falls back to a quick ``head`` so even malformed inputs do not
+ crash the validation service. The ``sample_size`` argument is the
+ maximum number of rows the engine will materialise.
+ """
 
     import polars as pl  # local import to keep the module lazy-friendly
 
@@ -106,10 +105,10 @@ def _safe_read_csv(path: Path, sample_size: int) -> Any:
 def _safe_read_parquet(path: Path, sample_size: int) -> Any:
     """Read a Parquet file with PyArrow and return a bounded table.
 
-    Returns ``None`` on any read failure so the validation service
-    can downgrade the validation to ``invalid`` with a clear
-    rationale instead of crashing.
-    """
+ Returns ``None`` on any read failure so the validation service
+ can downgrade the validation to ``invalid`` with a clear
+ rationale instead of crashing.
+ """
 
     import pyarrow.parquet as pq  # local import to keep the module lazy
 
@@ -399,7 +398,7 @@ def _preview_cast_type(
             affected_columns=(column,),
             summary=(
                 f"Cast type for '{column}': current physical type is '{physical_type}'; "
-                f"the apply step would coerce values to a stable target type (Task 10)."
+                "applying this recommendation coerces values to the target type."
             ),
             unexpected_side_effects=("apply_required",),
         ),
@@ -598,10 +597,10 @@ def preview_recommendation(
 ) -> ValidationPreview:
     """Run the deterministic preview for one recommendation.
 
-    The function reads the bounded source frame and dispatches on the
-    recommendation's operation kind. The returned ``ValidationPreview``
-    is plain data and never touches the database.
-    """
+ The function reads the bounded source frame and dispatches on the
+ recommendation's operation kind. The returned ``ValidationPreview``
+ is plain data and never touches the database.
+ """
 
     frame = _read_frame(path, fmt, sample_size)
     if recommendation.operation is None:

@@ -1,7 +1,7 @@
-"""Recommendation orchestration (Task 8).
+"""Recommendation orchestration.
 
-The service reads the immutable Task 4 finding rows bound to the
-latest profile (optionally the latest Task 5 score and Task 7 AI
+The service reads the immutable finding rows bound to the
+latest profile (optionally the latest score and AI
 interpretation), runs the deterministic rule engine, and persists a
 fresh immutable ``Recommendation`` row in a single transaction. The
 service never re-profiles data, never executes code on the dataset,

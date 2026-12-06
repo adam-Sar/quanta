@@ -1,4 +1,4 @@
-"""Deterministic lineage traversal (Task 6).
+"""Deterministic lineage traversal.
 
 A dataset's lineage is the ordered chain of its immutable versions,
 linked from the earlier version to the later one. Edges are derived
@@ -18,11 +18,11 @@ from app.history.types import LineageEdge
 
 def _lineage_version_view(obj: Any) -> Any:
     """Project any record with ``id``, ``version_number`` and ``created_at``
-    into the three attributes the lineage traversal needs.
+ into the three attributes the lineage traversal needs.
 
-    Returns the object unchanged for ``DatasetVersion`` rows and for
-    the lightweight test NamedTuples defined in the unit tests.
-    """
+ Returns the object unchanged for ``DatasetVersion`` rows and for
+ the lightweight test NamedTuples defined in the unit tests.
+ """
 
     return obj
 
@@ -33,10 +33,10 @@ def lineage_chain(
 ) -> tuple[LineageEdge, ...]:
     """Return the ordered lineage edges for the given versions.
 
-    Versions are sorted by ``version_number`` ascending. The function
-    is pure: it does not touch the database and is safe to call with
-    ORM ``DatasetVersion`` rows or lightweight test stubs.
-    """
+ Versions are sorted by ``version_number`` ascending. The function
+ is pure: it does not touch the database and is safe to call with
+ ORM ``DatasetVersion`` rows or lightweight test stubs.
+ """
 
     sorted_versions = sorted(versions, key=lambda v: v.version_number)
     edges: list[LineageEdge] = []

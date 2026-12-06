@@ -1,8 +1,8 @@
-"""Unit tests for the Task 7 AI reasoning layer.
+"""Unit tests for the AI reasoning layer.
 
 Covers the deterministic ``NoopProvider`` plus the
 ``ReasoningService`` orchestration against an in-memory SQLite
-database seeded with the Task 2-4 artifacts the AI layer consumes.
+database seeded with the artifacts the AI layer consumes.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from app.db.base import Base
 from app.db.models.dataset import Dataset, DatasetVersion
 from app.db.models.finding import Finding
 from app.db.models.history_comparison import (
-    HistoryComparison,  # noqa: F401  (ensure table registered)
+    HistoryComparison,  # noqa: F401 (ensure table registered)
 )
 from app.db.models.profile import ColumnProfile, DatasetProfile
 from app.db.models.quality_score import QualityScore  # noqa: F401

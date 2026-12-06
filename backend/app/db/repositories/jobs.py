@@ -1,4 +1,4 @@
-"""Persistence queries for durable analysis jobs (Task 10)."""
+"""Persistence queries for durable analysis jobs."""
 
 from __future__ import annotations
 

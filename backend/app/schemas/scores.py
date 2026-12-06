@@ -1,4 +1,4 @@
-"""Quality score API schemas (Task 5)."""
+"""Quality score API schemas."""
 
 from __future__ import annotations
 

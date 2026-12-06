@@ -1,4 +1,4 @@
-"""API contract tests for the Task 9 deterministic validation endpoints.
+"""API contract tests for the deterministic validation endpoints.
 
 The routes are small. We exercise the happy path (validation 201
 after seeding a profile and a recommendation) plus the 404 paths for

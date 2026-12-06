@@ -1,13 +1,13 @@
-"""Recommendation domain types (Task 8).
+"""Recommendation domain types.
 
 These frozen dataclasses describe the structured recommendations that
-the deterministic rule engine produces. They are deliberately separate
+the deterministic rule engine produces. They are separate
 from the SQLAlchemy model and the Pydantic API schemas.
 
 The taxonomy of recommendation kinds and operations is intentionally
 small. Each recommendation is a **constrained, preview-only operation**
 - the rule engine never executes code on the dataset and the apply
-step lands in a later task (Task 9 validation).
+
 """
 
 from __future__ import annotations
@@ -29,10 +29,10 @@ OPERATION_KINDS: tuple[OperationKind, ...]  # type: ignore[valid-type]
 class RecommendationKind(StrEnum):
     """Coarse classification of what a recommendation suggests.
 
-    The kinds map 1:1 to Task 4 finding kinds, plus a small handful of
-    cross-cutting advisory categories. They are intentionally limited
-    so the API and the persistence layer can stay simple.
-    """
+ The kinds map 1:1 to finding kinds, plus a small handful of
+ cross-cutting advisory categories. They are intentionally limited
+ so the API and the persistence layer can stay simple.
+ """
 
     DATA_QUALITY_FIX = "data_quality_fix"
     DUPLICATE_REMOVAL = "duplicate_removal"
@@ -56,9 +56,9 @@ class RecommendationSeverity(StrEnum):
 class OperationKind(StrEnum):
     """The constrained operation a recommendation proposes.
 
-    All operations are **preview-only** in Task 8. They never mutate
-    the original file or the database. The apply step lands in Task 9.
-    """
+ All operations are **preview-only** in Task 8. They never mutate
+ the original file or the database. The apply step lands in Task 9.
+ """
 
     IMPUTE_MISSING = "impute_missing"
     DROP_COLUMN = "drop_column"
@@ -76,7 +76,7 @@ class OperationKind(StrEnum):
 # Populate the convenience tuple now that the enums exist.
 OPERATION_KINDS = tuple(OperationKind)
 
-# Mapping from Task 4 finding kinds to the recommendation kinds the
+# Mapping from finding kinds to the recommendation kinds the
 # rule engine produces. Kept here so the formula module and the API
 # schema both reference the same source of truth.
 RECOMMENDATION_KIND_BY_FINDING: dict[str, RecommendationKind] = {
@@ -101,11 +101,11 @@ class RecommendationOperation:
 class Recommendation:
     """A single structured recommendation produced by the rule engine.
 
-    The fields are deliberately self-contained so consumers can render
-    them without re-reading the source rows. ``confidence`` is bounded
-    to ``[0, 1]``; ``priority`` is an integer ordering signal derived
-    from severity, confidence, and the number of supporting findings.
-    """
+ The fields are self-contained so consumers can render
+ them without re-reading the source rows. ``confidence`` is bounded
+ to ``[0, 1]``; ``priority`` is an integer ordering signal derived
+ from severity, confidence, and the number of supporting findings.
+ """
 
     kind: RecommendationKind
     severity: RecommendationSeverity
@@ -131,11 +131,11 @@ class RecommendationRequest:
 class RecommendationRun:
     """The full structured output of one recommendation call.
 
-    ``recommendations`` is the deterministic, explainable list of
-    suggested actions; ``by_kind`` / ``by_severity`` are small
-    JSONB-safe breakdowns that capture per-recommendation contributions
-    so consumers can audit the run without re-reading source rows.
-    """
+ ``recommendations`` is the deterministic, explainable list of
+ suggested actions; ``by_kind`` / ``by_severity`` are small
+ JSONB-safe breakdowns that capture per-recommendation contributions
+ so consumers can audit the run without re-reading source rows.
+ """
 
     dataset_id: UUID
     profile_id: UUID

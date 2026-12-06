@@ -1,4 +1,4 @@
-"""Gemini structured LLM provider for the AI reasoning layer (Task 7)."""
+"""Gemini structured LLM provider for the AI reasoning layer."""
 
 from __future__ import annotations
 

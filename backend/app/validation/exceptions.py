@@ -1,4 +1,4 @@
-"""Validation failures that map to safe HTTP envelopes (Task 9)."""
+"""Validation failures that map to safe HTTP envelopes."""
 
 from __future__ import annotations
 

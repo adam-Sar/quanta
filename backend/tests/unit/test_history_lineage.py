@@ -1,4 +1,4 @@
-"""Unit tests for the deterministic lineage traversal (Task 6)."""
+"""Unit tests for the deterministic lineage traversal."""
 
 from __future__ import annotations
 

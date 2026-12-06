@@ -1,4 +1,4 @@
-"""Detection orchestration over a stored profile (Task 4)."""
+"""Detection orchestration over a stored profile."""
 
 from __future__ import annotations
 
@@ -29,11 +29,11 @@ logger = logging.getLogger(__name__)
 class DetectionService:
     """Run deterministic detectors against an existing profile.
 
-    The service reads the latest immutable profile for a dataset (or a
-    specific version's profile) and persists a fresh batch of Finding
-    rows. A database failure rolls back the insert; the profile itself
-    is not modified.
-    """
+ The service reads the latest immutable profile for a dataset (or a
+ specific version's profile) and persists a fresh batch of Finding
+ rows. A database failure rolls back the insert; the profile itself
+ is not modified.
+ """
 
     def __init__(
         self,

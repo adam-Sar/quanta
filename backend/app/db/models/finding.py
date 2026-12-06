@@ -1,4 +1,4 @@
-"""Finding ORM model (Task 4).
+"""Finding ORM model.
 
 Each Finding row is an immutable record produced by a deterministic
 detector. A new detection run creates a new set of rows; existing
@@ -33,7 +33,7 @@ _FindingDetails = JSON().with_variant(JSONB(), "postgresql")
 
 
 class Finding(Base):
-    """A single quality finding produced by a Task 4 detector."""
+    """A single quality finding produced by a detector."""
 
     __tablename__ = "findings"
     __table_args__ = (

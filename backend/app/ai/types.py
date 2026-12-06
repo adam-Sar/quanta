@@ -1,7 +1,7 @@
-"""AI domain types (Task 7).
+"""AI domain types.
 
 Frozen dataclasses describe the structured interpretation that the
-reasoning layer produces. They are deliberately separate from the
+reasoning layer produces. They are separate from the
 SQLAlchemy model and the Pydantic API schemas.
 """
 
@@ -20,9 +20,9 @@ INTERPRETATION_FORMULA_VERSION: str = "task7-1.0"
 class HypothesisCategory(StrEnum):
     """Coarse categories used to bucket the LLM's hypotheses.
 
-    These are intentionally limited so the API and the persistence
-    layer can stay simple. A later task may add more nuanced labels.
-    """
+ These are intentionally limited so the API and the persistence
+ layer can stay simple. A later task may add more nuanced labels.
+ """
 
     SCHEMA_DRIFT = "schema_drift"
     DATA_QUALITY = "data_quality"

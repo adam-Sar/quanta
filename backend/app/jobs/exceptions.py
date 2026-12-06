@@ -1,4 +1,4 @@
-"""Job failures that map to safe HTTP envelopes (Task 10)."""
+"""Job failures that map to safe HTTP envelopes."""
 
 from __future__ import annotations
 

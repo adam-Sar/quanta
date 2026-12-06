@@ -1,7 +1,7 @@
-"""Deterministic distribution and score drift (Task 6).
+"""Deterministic distribution and score drift.
 
 The drift detectors consume the persisted JSONB profile metrics and
-the persisted Task 5 ``QualityScore`` rows. Numeric drift uses
+the persisted ``QualityScore`` rows. Numeric drift uses
 relative change on min/max/mean/median/std; categorical drift uses the
 population-stability index (PSI) over the union of the top values;
 score drift reports the delta and whether the letter grade changed.
@@ -46,9 +46,9 @@ class _ScoreView(NamedTuple):
 def _relative_change(base: float | None, target: float | None) -> tuple[float | None, float | None]:
     """Return ``(absolute_change, relative_change)`` for two numeric values.
 
-    Relative change uses ``max(|base|, 1.0)`` as the divisor to avoid
-    explosions when both values are tiny or when ``base`` is zero.
-    """
+ Relative change uses ``max(|base|, 1.0)`` as the divisor to avoid
+ explosions when both values are tiny or when ``base`` is zero.
+ """
 
     if base is None or target is None:
         return None, None
@@ -60,12 +60,12 @@ def _relative_change(base: float | None, target: float | None) -> tuple[float | 
 def _psi(base_freqs: Mapping[str, int], target_freqs: Mapping[str, int]) -> float:
     """Compute the population-stability index over the union of keys.
 
-    Both mappings are converted to proportions of their respective
-    total mass. A zero proportion in one side contributes a
-    convention: we treat ``p == 0`` as ``eps`` so the logarithm stays
-    finite. The total mass is renormalized to the union so the
-    statistic stays in ``[0, +inf)``.
-    """
+ Both mappings are converted to proportions of their respective
+ total mass. A zero proportion in one side contributes a
+ convention: we treat ``p == 0`` as ``eps`` so the logarithm stays
+ finite. The total mass is renormalized to the union so the
+ statistic stays in ``[0, +inf)``.
+ """
 
     eps = 1e-9
     base_total = sum(base_freqs.values())

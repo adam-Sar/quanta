@@ -14,6 +14,6 @@ NAMING_CONVENTION = {
 
 
 class Base(DeclarativeBase):
-    """Base class for SQLAlchemy models introduced from Task 2 onward."""
+    """Base class for SQLAlchemy models introduced from onward."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)

@@ -1,4 +1,4 @@
-"""Deterministic schema comparison (Task 6).
+"""Deterministic schema comparison.
 
 The comparison is purely functional: it takes two ordered column lists
 and returns a ``SchemaDiff``. There is no database access in this
@@ -15,11 +15,11 @@ from typing import Any, Protocol, runtime_checkable
 class ColumnLike(Protocol):
     """Anything that quacks like a ``DatasetColumn`` row.
 
-    Declared ``runtime_checkable`` so tests can use ``isinstance``
-    checks if they want, and to give mypy a structural contract that
-    matches against ORM rows, API schemas, and lightweight test
-    NamedTuples alike.
-    """
+ Declared ``runtime_checkable`` so tests can use ``isinstance``
+ checks if they want, and to give mypy a structural contract that
+ matches against ORM rows, API schemas, and lightweight test
+ NamedTuples alike.
+ """
 
     name: str
     physical_type: str
@@ -66,10 +66,10 @@ def compare_schema(
 ) -> SchemaDiff:
     """Return the schema diff between two sets of column records.
 
-    Each record must expose ``name``, ``physical_type`` and
-    ``logical_type`` attributes; ``DatasetColumn`` and the API schemas
-    both satisfy this contract.
-    """
+ Each record must expose ``name``, ``physical_type`` and
+ ``logical_type`` attributes; ``DatasetColumn`` and the API schemas
+ both satisfy this contract.
+ """
 
     base = _by_name(base_columns)
     target = _by_name(target_columns)
@@ -101,6 +101,6 @@ def _column_diff(name: str, base_col: Any, target_col: Any) -> Any:
     )
 
 
-from app.history.types import SchemaDiff  # noqa: E402  (deferred for clarity)
+from app.history.types import SchemaDiff  # noqa: E402 (deferred for clarity)
 
 __all__ = ["ColumnKey", "ColumnLike", "compare_schema"]

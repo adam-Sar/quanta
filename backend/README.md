@@ -1,3 +1,9 @@
 # Quanta backend
 
-This package contains the FastAPI backend for Quanta. Task 1 provides infrastructure only; see [`docs/backend.md`](docs/backend.md) for setup and current scope.
+FastAPI backend for dataset ingestion, Polars profiling/anomaly detection, quality scoring, version drift comparison, dry-run validation, versioned transformations, and LangGraph + Gemini analysis.
+
+Run tests from `backend/`:
+
+```bash
+pytest -q
+```

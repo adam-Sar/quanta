@@ -1,1 +1,1 @@
-"""LLM provider implementations for the AI reasoning layer (Task 7)."""
+"""LLM provider implementations for the AI reasoning layer."""

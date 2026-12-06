@@ -1,4 +1,4 @@
-"""Unit tests for the Task 10 durable analysis jobs runner and service."""
+"""Unit tests for the durable analysis jobs runner and service."""
 
 from __future__ import annotations
 
@@ -297,7 +297,7 @@ def _build_job_service(
 
 
 # ----------------------------------------------------------------------
-# Runner — direct invocation tests
+# Runner - direct invocation tests
 # ----------------------------------------------------------------------
 
 

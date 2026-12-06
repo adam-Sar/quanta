@@ -1,4 +1,4 @@
-"""HTTP routes for the AI reasoning layer (Task 7)."""
+"""HTTP routes for the AI reasoning layer."""
 
 from __future__ import annotations
 

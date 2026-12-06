@@ -1,4 +1,4 @@
-"""History orchestration over immutable Task 2-5 rows (Task 6).
+"""History orchestration over immutable rows.
 
 The service reads the immutable dataset version, column, profile,
 column-profile, and quality-score rows for two dataset versions and

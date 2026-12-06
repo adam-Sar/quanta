@@ -1,4 +1,4 @@
-"""HTTP routes for deterministic dataset detection (Task 4)."""
+"""HTTP routes for deterministic dataset detection."""
 
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def create_dataset_detection(
     service: Annotated[DetectionService, Depends(get_detection_service)],
     session: Annotated[Session, Depends(get_db)],
 ) -> DetectionRunResponse:
-    """Run all Task 4 detectors and persist the new finding rows."""
+    """Run all detectors and persist the new finding rows."""
 
     if not _dataset_exists(session, dataset_id):
         raise DatasetNotFoundError(dataset_id)

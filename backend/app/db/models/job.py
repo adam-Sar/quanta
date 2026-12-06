@@ -1,10 +1,9 @@
-"""Job ORM model (Task 10).
+"""Job ORM model.
 
 A ``Job`` row is an immutable artifact that records one durable
-analysis run. The ``jobs`` table wraps the existing Task 2-9
-operations (``profile``, ``detect``, ``score``, ``history``,
+analysis run. The ``jobs`` table wraps the existing operations (``profile``, ``detect``, ``score``, ``history``,
 ``recommendations``, ``validations``) so consumers can poll a single
-endpoint for status and fetch the resulting Task 2-9 row via the
+endpoint for status and fetch the resulting row via the
 ``result`` JSONB payload.
 
 The ``status`` column is a bounded string (``pending``, ``running``,
@@ -12,7 +11,7 @@ The ``status`` column is a bounded string (``pending``, ``running``,
 columns capture the structured inputs and outputs of the wrapped
 service method. The ``error`` JSONB column is populated on failure.
 
-Re-running a job (Task 11 may add an explicit rerun endpoint) will
+Re-running a job (may add an explicit rerun endpoint) will
 create a fresh ``Job`` row; existing rows are never mutated.
 """
 

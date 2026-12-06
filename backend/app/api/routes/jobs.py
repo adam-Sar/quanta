@@ -1,4 +1,4 @@
-"""HTTP routes for the durable analysis jobs layer (Task 10)."""
+"""HTTP routes for the durable analysis jobs layer."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""QualityScore ORM model (Task 5).
+"""QualityScore ORM model.
 
 A ``QualityScore`` row is an immutable artifact that captures a single
 deterministic scoring run over one profile's finding batch. Re-running
@@ -8,7 +8,7 @@ The ``components`` JSONB column stores the per-kind / per-severity /
 per-column breakdown plus the per-finding detection and data-error
 confidence values. The shape is owned by
 ``app.scoring.service.ScoringService`` and documented in
-``backend/docs/scoring.md``.
+
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Profile ORM models.
 
-Task 3 introduces immutable profile artifacts bound to a dataset version.
+introduces immutable profile artifacts bound to a dataset version.
 A `DatasetProfile` row stores the run-level metadata; the per-column
 JSONB statistics live in `ColumnProfile.metrics`. A second profile run
 creates a new row rather than mutating an existing one.
@@ -87,8 +87,8 @@ class DatasetProfile(Base):
 
 class ColumnProfile(Base):
     """Per-column profile metrics. Values are stored as JSONB for
-    forward compatibility with the Task 4+ detection engine.
-    """
+ forward compatibility with the Task 4+ detection engine.
+ """
 
     __tablename__ = "column_profiles"
     __table_args__ = (

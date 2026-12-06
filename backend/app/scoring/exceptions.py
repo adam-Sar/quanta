@@ -1,4 +1,4 @@
-"""Scoring failures that map to safe HTTP envelopes (Task 5)."""
+"""Scoring failures that map to safe HTTP envelopes."""
 
 from __future__ import annotations
 

@@ -1,13 +1,13 @@
-"""Job orchestration (Task 10).
+"""Job orchestration.
 
 The service creates a ``Job`` row in ``pending`` status, runs the
 pipeline inline through ``run_job``, updates the row to ``running``
 then ``succeeded`` / ``failed``, and exposes ``get_job`` /
 ``list_for_dataset``. Job execution is **synchronous** in Task 10;
-the Task 11 hardening task may introduce a real worker.
+the hardening task may introduce a real worker.
 
 The service never mutates the original file. It delegates every
-``JobKind`` to the corresponding Task 2-9 service which owns its
+``JobKind`` to the corresponding service which owns its
 own single-transaction persistence.
 """
 

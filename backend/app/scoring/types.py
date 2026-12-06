@@ -1,7 +1,7 @@
-"""Scoring domain types (Task 5).
+"""Scoring domain types.
 
 These dataclasses describe the deterministic scoring result. They are
-deliberately separate from the SQLAlchemy model and the Pydantic API
+separate from the SQLAlchemy model and the Pydantic API
 schemas. All dataclasses are frozen so a score object cannot be
 accidentally mutated after computation.
 """
@@ -26,9 +26,9 @@ class QualityGrade(StrEnum):
     F = "F"
 
 
-# Documented severity weights (Task 5). Critical anomalies are weighted
+# Documented severity weights. Critical anomalies are weighted
 # most heavily; INFO anomalies only nudge the score. See
-# ``backend/docs/scoring.md`` for the full formula and rationale.
+
 SEVERITY_WEIGHTS: dict[FindingSeverity, float] = {
     FindingSeverity.CRITICAL: 1.0,
     FindingSeverity.HIGH: 0.75,
@@ -37,7 +37,7 @@ SEVERITY_WEIGHTS: dict[FindingSeverity, float] = {
     FindingSeverity.INFO: 0.05,
 }
 
-# Grade thresholds (Task 5). Each grade includes the lower bound. A
+# Grade thresholds. Each grade includes the lower bound. A
 # score of exactly 90.0 is an A; exactly 75.0 is a B; etc.
 GRADE_THRESHOLDS: tuple[tuple[float, QualityGrade], ...] = (
     (90.0, QualityGrade.A),
@@ -56,15 +56,15 @@ SCORING_FORMULA_VERSION = "task5-1.0"
 class FindingConfidence:
     """Two confidence concepts for a single finding.
 
-    ``detection_confidence`` answers "how certain is the measured
-    anomaly?" It grows as the observed value moves further past the
-    configured threshold.
+ ``detection_confidence`` answers "how certain is the measured
+ anomaly?" It grows as the observed value moves further past the
+ configured threshold.
 
-    ``data_error_confidence`` answers "how certain is it that this is
-    actually wrong?" It is a heuristic that depends on the detector
-    kind; a missing-value rate near 1.0 is almost certainly an error,
-    while a moderate duplicate rate may be intentional.
-    """
+ ``data_error_confidence`` answers "how certain is it that this is
+ actually wrong?" It is a heuristic that depends on the detector
+ kind; a missing-value rate near 1.0 is almost certainly an error,
+ while a moderate duplicate rate may be intentional.
+ """
 
     detection_confidence: float
     data_error_confidence: float
@@ -72,7 +72,7 @@ class FindingConfidence:
 
 @dataclass(frozen=True, slots=True)
 class ScoredFinding:
-    """One Task 4 finding annotated with its scoring contributions."""
+    """One finding annotated with its scoring contributions."""
 
     finding: Finding
     confidence: FindingConfidence
@@ -92,11 +92,11 @@ class ScoreBreakdown:
 class ScoreComponents:
     """Decomposable score breakdown.
 
-    Every bucket has the same shape (``ScoreBreakdown``); the normalized
-    penalty is computed against the same divisor (number of scored
-    columns in the dataset, with at least 1 to avoid division by zero)
-    so that the buckets sum to the overall penalty contribution.
-    """
+ Every bucket has the same shape (``ScoreBreakdown``); the normalized
+ penalty is computed against the same divisor (number of scored
+ columns in the dataset, with at least 1 to avoid division by zero)
+ so that the buckets sum to the overall penalty contribution.
+ """
 
     by_kind: dict[FindingKind, ScoreBreakdown] = field(default_factory=dict)
     by_severity: dict[FindingSeverity, ScoreBreakdown] = field(default_factory=dict)
@@ -108,10 +108,10 @@ class ScoreComponents:
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict for the JSONB ``components`` column.
 
-        Keys may be ``FindingKind`` / ``FindingSeverity`` enums or plain
-        strings; both are accepted defensively so the JSONB column never
-        stores unrenderable enum instances.
-        """
+ Keys may be ``FindingKind`` / ``FindingSeverity`` enums or plain
+ strings; both are accepted defensively so the JSONB column never
+ stores unrenderable enum instances.
+ """
 
         def _bucket(bucket: ScoreBreakdown) -> dict[str, Any]:
             return {

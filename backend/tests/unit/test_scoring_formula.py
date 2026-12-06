@@ -1,4 +1,4 @@
-"""Unit tests for the Task 5 deterministic scoring formula."""
+"""Unit tests for the deterministic scoring formula."""
 
 from __future__ import annotations
 

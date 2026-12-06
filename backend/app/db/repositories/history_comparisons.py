@@ -1,4 +1,4 @@
-"""Persistence queries for history comparison artifacts (Task 6)."""
+"""Persistence queries for history comparison artifacts."""
 
 from __future__ import annotations
 

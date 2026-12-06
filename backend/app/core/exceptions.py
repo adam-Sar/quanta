@@ -1,9 +1,8 @@
-"""Application exceptions and consistent public API error handling (Task 11).
+"""Application exceptions and consistent public API error handling.
 
-Adds the Task 11 hardening errors: 429 rate limit, 413 request too
+Adds the hardening errors: 429 rate limit, 413 request too
 large, 504 request timeout. The base ``ApplicationError`` envelope and
-the standard handler registration are unchanged so existing Tasks
-1-10 still produce the documented error contract.
+the standard handler registration are unchanged so existing still produce the documented error contract.
 """
 
 from __future__ import annotations

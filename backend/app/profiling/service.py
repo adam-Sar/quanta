@@ -36,12 +36,12 @@ logger = logging.getLogger(__name__)
 class ProfilingService:
     """Compute a profile over a stored dataset version and persist it.
 
-    The service reads the original file via the local file storage, runs
-    the deterministic ``DatasetProfiler`` over a bounded Polars frame, and
-    commits a new ``DatasetProfile`` row plus ``ColumnProfile`` rows. A
-    database failure rolls back the row insert; the original file is never
-    mutated by profiling, so no storage compensation is needed.
-    """
+ The service reads the original file via the local file storage, runs
+ the deterministic ``DatasetProfiler`` over a bounded Polars frame, and
+ commits a new ``DatasetProfile`` row plus ``ColumnProfile`` rows. A
+ database failure rolls back the row insert; the original file is never
+ mutated by profiling, so no storage compensation is needed.
+ """
 
     def __init__(
         self,

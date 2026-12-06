@@ -9,9 +9,9 @@ This module produces deterministic, task-3-only statistics:
 * string length min / max / mean
 * top values (sorted by count desc, then by string asc)
 * flagged sampling: "sampled" if the row count of the underlying frame
-  exceeds the configured sample size, otherwise "full".
+ exceeds the configured sample size, otherwise "full".
 
-Algorithms are deliberately simple, deterministic, and documented. DuckDB
+Algorithms are simple, deterministic, and documented. DuckDB
 is not used. No distribution fitting, no ML, no skew/kurtosis in Task 3.
 """
 
@@ -265,8 +265,8 @@ def _result_to_metrics(result: ColumnProfileResult) -> dict[str, Any]:
 
 class _PolarsFrameBuilder:
     """Read the original via Polars (CSV) or PyArrow (Parquet) and
-    produce an in-memory ``pl.DataFrame`` bounded by ``sample_size`` rows.
-    """
+ produce an in-memory ``pl.DataFrame`` bounded by ``sample_size`` rows.
+ """
 
     def __init__(self, sample_size: int, csv_infer_length: int) -> None:
         self.sample_size = sample_size
@@ -300,9 +300,9 @@ class _PolarsFrameBuilder:
 class DatasetProfiler(DatasetMetadataReader):
     """Top-level entry point used by the ProfilingService.
 
-    Implements the same ``DatasetMetadataReader`` contract as the
-    ingestion readers, but returns a richer ``DatasetProfileResult``.
-    """
+ Implements the same ``DatasetMetadataReader`` contract as the
+ ingestion readers, but returns a richer ``DatasetProfileResult``.
+ """
 
     def __init__(self, sample_size: int, csv_infer_length: int, top_values_limit: int) -> None:
         self.sample_size = sample_size

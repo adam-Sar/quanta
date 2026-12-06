@@ -240,7 +240,7 @@ export default function QualityScoreTab({
           <CardContent>
             {breakdownData.length === 0 ? (
               <div className="py-12 text-center text-[13px] text-[var(--text-muted)]">
-                No penalties recorded — dataset scored 100.
+                No penalties recorded - dataset scored 100.
               </div>
             ) : (
               <div className="h-64 w-full">

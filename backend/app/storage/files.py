@@ -13,9 +13,9 @@ from app.ingestion.types import StagedUpload
 class FileStorage(Protocol):
     """Operations required by ingestion and downstream readers.
 
-    The read-only ``path_for`` helper lets services like profiling
-    inspect the original file without exposing the storage root.
-    """
+ The read-only ``path_for`` helper lets services like profiling
+ inspect the original file without exposing the storage root.
+ """
 
     def stage(
         self,

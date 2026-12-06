@@ -1,4 +1,4 @@
-"""HistoryComparison ORM model (Task 6).
+"""HistoryComparison ORM model.
 
 A ``HistoryComparison`` row is an immutable artifact that captures one
 deterministic comparison between two dataset versions. Re-running
@@ -6,7 +6,7 @@ the comparison creates a new row; existing rows are never mutated.
 
 The ``schema_diff``, ``distribution_drift``, and ``score_drift`` JSONB
 columns carry the documented shape from
-``backend/docs/history.md``. The model deliberately keeps the three
+ The model keeps the three
 payloads separate so each can grow its own structure without churn in
 the others.
 """

@@ -71,7 +71,7 @@ export interface MetricsPayload {
   recent: MetricObservation[];
 }
 
-/* Datasets (Task 2) */
+/* Datasets */
 export type DatasetFormat = "csv" | "parquet";
 export type DatasetVersionStatus = string;
 export type LogicalDataType =
@@ -135,7 +135,7 @@ export interface DatasetRowsPreviewResponse {
   pagination: Pagination;
 }
 
-/* Profiles (Task 3) */
+/* Profiles */
 export type ColumnSamplingFlag = "full" | "sampled";
 
 export interface TopValueResponse {
@@ -201,7 +201,7 @@ export interface DatasetProfileListResponse {
   pagination: Pagination;
 }
 
-/* Findings (Task 4) */
+/* Findings */
 export type FindingKind =
   | "missingness"
   | "duplicates"
@@ -238,7 +238,7 @@ export interface DetectionRunResponse {
   findings: FindingResponse[];
 }
 
-/* Quality Scores (Task 5) */
+/* Quality Scores */
 export type QualityGrade = "A" | "B" | "C" | "D" | "F";
 
 export interface ScoreComponentBucket {
@@ -287,7 +287,7 @@ export interface QualityScoreListResponse {
   pagination: Pagination;
 }
 
-/* History & Lineage (Task 6) */
+/* History & Lineage */
 export type SchemaChangeType = "added" | "removed" | "type_changed";
 
 export interface ColumnDiffResponse {
@@ -374,7 +374,7 @@ export interface LineageResponse {
   edges: LineageEdgeResponse[];
 }
 
-/* AI Interpretations (Task 7) */
+/* AI Interpretations */
 export type HypothesisCategoryLiteral =
   | "schema_drift"
   | "data_quality"
@@ -409,7 +409,7 @@ export interface AIInterpretationListResponse {
   pagination: Pagination;
 }
 
-/* Recommendations (Task 8) */
+/* Recommendations */
 export type RecommendationKindLiteral =
   | "data_quality_fix"
   | "duplicate_removal"
@@ -470,7 +470,7 @@ export interface ApplyRecommendationResponse {
   version: DatasetVersionResponse;
 }
 
-/* Validations (Task 9) */
+/* Validations */
 export type ValidationStatusLiteral = "valid" | "warning" | "invalid";
 
 export interface ValidationSampleDiff {
@@ -508,7 +508,7 @@ export interface ValidationListResponse {
   pagination: Pagination;
 }
 
-/* Jobs (Task 10) */
+/* Jobs */
 export type JobKindLiteral =
   | "profile"
   | "detect"

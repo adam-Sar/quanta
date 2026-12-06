@@ -1,4 +1,4 @@
-"""Validation API schemas (Task 9)."""
+"""Validation API schemas."""
 
 from __future__ import annotations
 

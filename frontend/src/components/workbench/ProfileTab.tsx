@@ -74,7 +74,7 @@ function summarizeColumn(row: UnifiedColumnRow): string {
   if (m.string_length.mean !== null) {
     return `avg ${m.string_length.mean.toFixed(1)} chars`;
   }
-  return m.top_values[0] ? `top: ${m.top_values[0].value}` : "—";
+  return m.top_values[0] ? `top: ${m.top_values[0].value}` : "-";
 }
 
 export default function ProfileTab({
@@ -230,7 +230,7 @@ export default function ProfileTab({
         cell: ({ row }) => {
           const rate = row.original.profiled?.null_rate;
           if (rate === undefined) {
-            return <span className="text-[12px] text-[var(--text-muted)]">—</span>;
+            return <span className="text-[12px] text-[var(--text-muted)]">-</span>;
           }
           const pct = Math.min(100, Math.max(0, rate * 100));
           return (
@@ -262,7 +262,7 @@ export default function ProfileTab({
         cell: ({ row }) => {
           const rate = row.original.profiled?.distinct_rate;
           if (rate === undefined) {
-            return <span className="text-[12px] text-[var(--text-muted)]">—</span>;
+            return <span className="text-[12px] text-[var(--text-muted)]">-</span>;
           }
           return (
             <span className="block text-right font-mono text-[12px] tabular-nums text-[var(--text-secondary)]">
@@ -689,11 +689,11 @@ export default function ProfileTab({
                         <div className="rounded-[var(--radius-control)] border border-[var(--border-hairline)] p-3 font-mono text-[12px] space-y-1">
                           <div className="flex justify-between">
                             <span className="text-[var(--text-muted)]">Earliest</span>
-                            <span>{selectedRow.profiled.temporal.min ?? "—"}</span>
+                            <span>{selectedRow.profiled.temporal.min ?? "-"}</span>
                           </div>
                           <div className="flex justify-between">
                             <span className="text-[var(--text-muted)]">Latest</span>
-                            <span>{selectedRow.profiled.temporal.max ?? "—"}</span>
+                            <span>{selectedRow.profiled.temporal.max ?? "-"}</span>
                           </div>
                         </div>
                       </div>
@@ -707,17 +707,17 @@ export default function ProfileTab({
                         <div className="grid grid-cols-3 gap-2 rounded-[var(--radius-control)] border border-[var(--border-hairline)] p-3 font-mono text-[12px] tabular-nums">
                           <div>
                             <div className="text-[11px] text-[var(--text-muted)]">Min</div>
-                            <div>{selectedRow.profiled.string_length.min ?? "—"}</div>
+                            <div>{selectedRow.profiled.string_length.min ?? "-"}</div>
                           </div>
                           <div>
                             <div className="text-[11px] text-[var(--text-muted)]">Mean</div>
                             <div>
-                              {selectedRow.profiled.string_length.mean?.toFixed(1) ?? "—"}
+                              {selectedRow.profiled.string_length.mean?.toFixed(1) ?? "-"}
                             </div>
                           </div>
                           <div>
                             <div className="text-[11px] text-[var(--text-muted)]">Max</div>
-                            <div>{selectedRow.profiled.string_length.max ?? "—"}</div>
+                            <div>{selectedRow.profiled.string_length.max ?? "-"}</div>
                           </div>
                         </div>
                       </div>

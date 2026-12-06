@@ -1,21 +1,21 @@
-"""HTTP middleware shared by all API routes (Task 11).
+"""HTTP middleware shared by all API routes.
 
-Adds the Task 11 hardening pieces on top of the Task 1 request
+Adds the hardening pieces on top of the request
 correlation middleware:
 
 * ``X-Content-Type-Options: nosniff`` and ``X-Frame-Options: DENY``
-  security headers on every response.
+ security headers on every response.
 * Request timing recorded into the in-process ``RECORDER`` so the
-  ``GET /metrics`` route can summarize it.
+ ``GET /metrics`` route can summarize it.
 * A request-budget check that warns when a single request exceeds
-  ``settings.request_budget_ms`` (the in-process worker can also use
-  the same budget as a soft deadline).
+ ``settings.request_budget_ms`` (the in-process worker can also use
+ the same budget as a soft deadline).
 * Rate-limit enforcement on every route (per ``(client_key, scope)``
-  tuple) so a malicious or buggy client cannot monopolize the
-  worker. The middleware builds the 429 response directly so the
-  envelope, the ``Retry-After`` header, and the ``request_id`` are
-  produced consistently without depending on a downstream exception
-  handler.
+ tuple) so a malicious or buggy client cannot monopolize the
+ worker. The middleware builds the 429 response directly so the
+ envelope, the ``Retry-After`` header, and the ``request_id`` are
+ produced consistently without depending on a downstream exception
+ handler.
 """
 
 from __future__ import annotations
@@ -61,11 +61,11 @@ def _request_id_from(request: Request) -> str:
 def _client_key(request: Request) -> str:
     """Return the rate-limit bucket key for the current request.
 
-    Uses the first IP in ``X-Forwarded-For`` if present (operator must
-    terminate the proxy and set the header), otherwise the direct
-    client address. Returns ``"anonymous"`` when the address is
-    missing so the limiter never raises.
-    """
+ Uses the first IP in ``X-Forwarded-For`` if present (operator must
+ terminate the proxy and set the header), otherwise the direct
+ client address. Returns ``"anonymous"`` when the address is
+ missing so the limiter never raises.
+ """
 
     forwarded = request.headers.get("X-Forwarded-For", "")
     if forwarded:
@@ -78,10 +78,10 @@ def _client_key(request: Request) -> str:
 def _scope(request: Request) -> str:
     """Per-route rate-limit scope keyed by the URL path template.
 
-    Falls back to the raw path when the route is unmatched so a
-    404 still counts against the limiter and the operator can see
-    bad paths in ``GET /metrics``.
-    """
+ Falls back to the raw path when the route is unmatched so a
+ 404 still counts against the limiter and the operator can see
+ bad paths in ``GET /metrics``.
+ """
 
     route = request.scope.get("route")
     path_template = getattr(route, "path", None) if route is not None else None
@@ -93,10 +93,10 @@ def _scope(request: Request) -> str:
 def _get_settings(request: Request) -> Settings:
     """Pull the application ``Settings`` from FastAPI state.
 
-    Falls back to ``get_settings()`` if the state has not been
-    populated (for example in unit tests that build the middleware
-    without the full app lifecycle).
-    """
+ Falls back to ``get_settings()`` if the state has not been
+ populated (for example in unit tests that build the middleware
+ without the full app lifecycle).
+ """
 
     state = getattr(request.app, "state", None)
     settings = getattr(state, "settings", None) if state is not None else None
@@ -107,8 +107,8 @@ def _get_settings(request: Request) -> Settings:
 
 def _get_limiter(settings: Settings) -> SlidingWindowRateLimiter:
     """Return the process-wide limiter, rebuilding if the operator
-    capacity / window changed.
-    """
+ capacity / window changed.
+ """
 
     global _LIMITER, _LIMITER_CAPACITY, _LIMITER_WINDOW_SECONDS
     if (

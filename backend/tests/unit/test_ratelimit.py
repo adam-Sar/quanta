@@ -1,4 +1,4 @@
-"""Unit tests for the Task 11 in-memory sliding-window rate limiter."""
+"""Unit tests for the in-memory sliding-window rate limiter."""
 
 from __future__ import annotations
 

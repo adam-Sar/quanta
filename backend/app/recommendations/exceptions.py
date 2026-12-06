@@ -1,4 +1,4 @@
-"""Recommendation failures that map to safe HTTP envelopes (Task 8)."""
+"""Recommendation failures that map to safe HTTP envelopes."""
 
 from __future__ import annotations
 

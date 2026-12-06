@@ -1,6 +1,6 @@
-"""Deterministic recommendation rule engine (Task 8).
+"""Deterministic recommendation rule engine.
 
-The rule engine maps the immutable Task 4 finding rows to a small set
+The rule engine maps the immutable finding rows to a small set
 of structured, preview-only recommendations. It never re-profiles
 data, never executes code on the dataset, and never calls an LLM.
 The mapping is intentionally simple and explainable: each finding kind
@@ -14,27 +14,27 @@ For every persisted finding bound to the latest profile, the engine
 applies a per-kind rule:
 
 * ``missingness`` with severity ``critical`` / ``high`` (or value ``>=
-  0.8``)  -> ``DROP_COLUMN`` (the column is too sparse to be useful).
-* ``missingness`` with severity ``medium``                  -> ``IMPUTE_MISSING``
-  with ``strategy=mean|median|mode`` chosen from the column's
-  physical type.
-* ``missingness`` with severity ``low`` / ``info``           -> ``REVIEW``.
-* ``duplicates`` of any severity                            -> ``DROP_DUPLICATES``.
-* ``invalid_values`` of any severity                        -> ``CAST_TYPE`` (when
-  the column type looks compatible) or ``REVIEW``.
-* ``outlier`` with severity ``critical`` / ``high``         -> ``CAP_OUTLIERS``
-  at the configured threshold.
-* ``outlier`` with severity ``medium`` or lower             -> ``REVIEW``.
-* ``cardinality`` of any severity                           -> ``GROUP_RARE_CATEGORICAL``.
+ 0.8``) -> ``DROP_COLUMN`` (the column is too sparse to be useful).
+* ``missingness`` with severity ``medium`` -> ``IMPUTE_MISSING``
+ with ``strategy=mean|median|mode`` chosen from the column's
+ physical type.
+* ``missingness`` with severity ``low`` / ``info`` -> ``REVIEW``.
+* ``duplicates`` of any severity -> ``DROP_DUPLICATES``.
+* ``invalid_values`` of any severity -> ``CAST_TYPE`` (when
+ the column type looks compatible) or ``REVIEW``.
+* ``outlier`` with severity ``critical`` / ``high`` -> ``CAP_OUTLIERS``
+ at the configured threshold.
+* ``outlier`` with severity ``medium`` or lower -> ``REVIEW``.
+* ``cardinality`` of any severity -> ``GROUP_RARE_CATEGORICAL``.
 
 Each recommendation carries:
 
 * ``confidence`` = ``detection_confidence * data_error_confidence``
-  using the documented Task 5 helpers, bounded to ``[0, 1]``.
-* ``priority``   = an integer ordering signal derived from severity
-  weight and confidence.
+ using the documented helpers, bounded to ``[0, 1]``.
+* ``priority`` = an integer ordering signal derived from severity
+ weight and confidence.
 * ``affected_columns`` / ``supporting_finding_ids`` = source pointers
-  that let consumers audit the recommendation.
+ that let consumers audit the recommendation.
 
 The components JSONB stored alongside each run captures per-kind,
 per-severity, and per-finding contributions so the recommendation
@@ -77,7 +77,7 @@ SEVERITY_WEIGHTS: Final[dict[RecommendationSeverity, int]] = {
     RecommendationSeverity.INFO: 5,
 }
 
-# Mapping from a Task 4 finding kind to the recommendation kind the
+# Mapping from a finding kind to the recommendation kind the
 # rule engine produces. The keys mirror ``FindingKind.values``.
 _KIND_MAP: Final[dict[FindingKind, RecommendationKind]] = {
     FindingKind.MISSINGNESS: RecommendationKind.MISSINGNESS_TREATMENT,
@@ -87,7 +87,7 @@ _KIND_MAP: Final[dict[FindingKind, RecommendationKind]] = {
     FindingKind.CARDINALITY: RecommendationKind.CARDINALITY_REDUCTION,
 }
 
-# Mapping from a Task 4 finding severity to the recommendation
+# Mapping from a finding severity to the recommendation
 # severity the rule engine records.
 _SEVERITY_MAP: Final[dict[FindingSeverity, RecommendationSeverity]] = {
     FindingSeverity.CRITICAL: RecommendationSeverity.CRITICAL,
@@ -98,7 +98,7 @@ _SEVERITY_MAP: Final[dict[FindingSeverity, RecommendationSeverity]] = {
 }
 
 # Tunable thresholds. All are documented in
-# ``backend/docs/recommendations.md``.
+
 MISSING_DROP_VALUE_THRESHOLD: Final[float] = 0.80
 MISSING_DROP_SEVERITIES: Final[frozenset[RecommendationSeverity]] = frozenset(
     {RecommendationSeverity.CRITICAL, RecommendationSeverity.HIGH}
@@ -130,7 +130,7 @@ def _recommendation_severity_for(finding: Finding) -> RecommendationSeverity:
 
 
 def _confidence(finding: Finding) -> FindingConfidence:
-    """Return the Task 5 confidence for a finding."""
+    """Return the confidence for a finding."""
 
     return confidence_for(finding)
 
@@ -138,8 +138,8 @@ def _confidence(finding: Finding) -> FindingConfidence:
 def _impute_strategy(finding: Finding) -> str:
     """Pick an imputation strategy from column details or finding metric.
 
-    Falls back to ``mode`` when column type is non-numeric or unknown.
-    """
+ Falls back to ``mode`` when column type is non-numeric or unknown.
+ """
 
     physical_type = str(finding.details.get("physical_type") or "").lower()
     if any(tok in physical_type for tok in ("int", "float", "decimal")):
@@ -393,10 +393,10 @@ def _priority_for(severity: RecommendationSeverity, confidence_value: float) -> 
 def build_recommendation(finding: Finding) -> Recommendation:
     """Build a single deterministic recommendation for one finding.
 
-    Pure function: callers may pass any ``Finding`` (including values
-    outside the persisted envelope) and the output is fully explained
-    by the source finding.
-    """
+ Pure function: callers may pass any ``Finding`` (including values
+ outside the persisted envelope) and the output is fully explained
+ by the source finding.
+ """
 
     confidence = _confidence(finding)
     severity = _recommendation_severity_for(finding)
@@ -454,10 +454,10 @@ def compute_recommendation_run(
 ) -> RecommendationRun:
     """Run the deterministic rule engine over an immutable finding batch.
 
-    The result is a frozen ``RecommendationRun`` ready for persistence.
-    The function is pure: callers pass the finding ids verbatim and the
-    engine produces a stable, explainable output.
-    """
+ The result is a frozen ``RecommendationRun`` ready for persistence.
+ The function is pure: callers pass the finding ids verbatim and the
+ engine produces a stable, explainable output.
+ """
 
     materialised = tuple(findings)
     recommendations: list[Recommendation] = []

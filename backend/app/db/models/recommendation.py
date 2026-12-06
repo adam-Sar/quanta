@@ -1,8 +1,7 @@
-"""Recommendation ORM model (Task 8).
+"""Recommendation ORM model.
 
 A ``Recommendation`` row is an immutable artifact that captures one
-structured, preview-only recommendation derived from the Task 4
-finding rows bound to a profile. Re-running recommendations on the
+structured, preview-only recommendation derived from the finding rows bound to a profile. Re-running recommendations on the
 same profile creates fresh rows; existing rows are never mutated.
 
 The ``kind`` / ``severity`` / ``operation_kind`` columns preserve the

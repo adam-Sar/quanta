@@ -1,4 +1,4 @@
-"""HTTP routes for deterministic quality scoring (Task 5)."""
+"""HTTP routes for deterministic quality scoring."""
 
 from __future__ import annotations
 

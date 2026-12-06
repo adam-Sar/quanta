@@ -1,4 +1,4 @@
-"""HTTP routes for deterministic history comparisons (Task 6)."""
+"""HTTP routes for deterministic history comparisons."""
 
 from __future__ import annotations
 

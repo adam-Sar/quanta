@@ -1,4 +1,4 @@
-"""Persistence queries for finding artifacts (Task 4)."""
+"""Persistence queries for finding artifacts."""
 
 from __future__ import annotations
 

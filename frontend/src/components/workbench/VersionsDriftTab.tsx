@@ -146,7 +146,7 @@ function VersionResultCard({
           <div className="text-right">
             <div className="text-[11px] text-[var(--text-muted)]">Findings</div>
             <div className="font-mono text-[16px] font-medium tabular-nums">
-              {profileMissing ? "—" : formatNumber(versionFindings.length)}
+              {profileMissing ? "-" : formatNumber(versionFindings.length)}
             </div>
           </div>
         </div>
@@ -229,10 +229,10 @@ function SideBySideSchema({
                 {name}
               </TableCell>
               <TableCell className="font-mono text-[12px] text-[var(--text-secondary)]">
-                {b ? `${b.physical_type} (${b.logical_type})` : "—"}
+                {b ? `${b.physical_type} (${b.logical_type})` : "-"}
               </TableCell>
               <TableCell className="font-mono text-[12px] text-[var(--text-secondary)]">
-                {t ? `${t.physical_type} (${t.logical_type})` : "—"}
+                {t ? `${t.physical_type} (${t.logical_type})` : "-"}
               </TableCell>
               <TableCell>
                 <Badge
@@ -670,19 +670,19 @@ export default function VersionsDriftTab({ datasetId }: { datasetId: string }) {
                       </div>
                       <div className="mt-1 flex items-baseline gap-3 font-mono text-[22px] font-medium tabular-nums">
                         <span>
-                          {activeComparison.score_drift.base_score?.toFixed(2) ?? "—"} (
-                          {activeComparison.score_drift.base_grade ?? "—"})
+                          {activeComparison.score_drift.base_score?.toFixed(2) ?? "-"} (
+                          {activeComparison.score_drift.base_grade ?? "-"})
                         </span>
                         <span className="text-[var(--text-muted)]">→</span>
                         <span>
-                          {activeComparison.score_drift.target_score?.toFixed(2) ?? "—"} (
-                          {activeComparison.score_drift.target_grade ?? "—"})
+                          {activeComparison.score_drift.target_score?.toFixed(2) ?? "-"} (
+                          {activeComparison.score_drift.target_grade ?? "-"})
                         </span>
                       </div>
                       {(activeComparison.score_drift.base_score === null ||
                         activeComparison.score_drift.target_score === null) && (
                         <p className="mt-1.5 text-[12px] text-[var(--text-secondary)]">
-                          One side shows — because that version has not been scored yet (or had 0 findings).
+                          One side shows - because that version has not been scored yet (or had 0 findings).
                         </p>
                       )}
                     </div>
@@ -833,7 +833,7 @@ export default function VersionsDriftTab({ datasetId }: { datasetId: string }) {
                             >
                               {nd.relative_change !== null
                                 ? formatPercent(nd.relative_change)
-                                : "—"}
+                                : "-"}
                             </TableCell>
                           </TableRow>
                         ))}

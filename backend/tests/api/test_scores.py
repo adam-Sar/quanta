@@ -1,4 +1,4 @@
-"""API tests for the deterministic scoring endpoints (Task 5)."""
+"""API tests for the deterministic scoring endpoints."""
 
 from __future__ import annotations
 

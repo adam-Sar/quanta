@@ -1,4 +1,4 @@
-"""LLM provider protocol and shared prompt contracts (Task 7).
+"""LLM provider protocol and shared prompt contracts.
 
 The ``LLMProvider`` protocol is provider-independent. Real adapters
 (OpenAI-compatible, local inference, etc.) live in submodules and
@@ -17,17 +17,17 @@ from pydantic import BaseModel
 class LLMProvider(Protocol):
     """Provider-independent contract for one structured completion call.
 
-    Implementations are expected to:
+ Implementations are expected to:
 
-    * Take a textual ``prompt`` plus a Pydantic response model class.
-    * Produce an instance of that response model (or raise
-      ``ProviderError`` when the provider fails or the response fails
-      validation).
-    * Never invoke unconstrained code on the response; the
-      ``response_model`` is the only allowed output shape.
-    * Never read raw dataset rows; the caller passes a bounded
-      context object via ``context``.
-    """
+ * Take a textual ``prompt`` plus a Pydantic response model class.
+ * Produce an instance of that response model (or raise
+ ``ProviderError`` when the provider fails or the response fails
+ validation).
+ * Never invoke unconstrained code on the response; the
+ ``response_model`` is the only allowed output shape.
+ * Never read raw dataset rows; the caller passes a bounded
+ context object via ``context``.
+ """
 
     name: str
 

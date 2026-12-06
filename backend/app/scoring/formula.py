@@ -1,37 +1,37 @@
-"""Deterministic quality scoring formula (Task 5).
+"""Deterministic quality scoring formula.
 
 The formula is intentionally simple, explainable, and pure. It takes a
-tuple of Task 4 ``Finding`` rows for one profile run plus the total
+tuple of ``Finding`` rows for one profile run plus the total
 column count of the dataset version and returns a ``DatasetQualityScore``
 object containing the overall 0-100 score, a letter grade, and a
 decomposable breakdown by kind, severity, and column.
 
 The formula and the rationale are also documented in
-``backend/docs/scoring.md``; keep that document in sync with this file.
+
 
 Summary
 -------
 
 For every finding:
 
-    detection_confidence = clamp((value - threshold) / max(threshold, eps), 0, 1)
-    data_error_confidence = kind-specific heuristic in [0, 1]
-    severity_weight      = SEVERITY_WEIGHTS[finding.severity]
-    penalty              = severity_weight * detection_confidence * data_error_confidence
+ detection_confidence = clamp((value - threshold) / max(threshold, eps), 0, 1)
+ data_error_confidence = kind-specific heuristic in [0, 1]
+ severity_weight = SEVERITY_WEIGHTS[finding.severity]
+ penalty = severity_weight * detection_confidence * data_error_confidence
 
 Aggregated:
 
-    total_penalty        = sum(penalties)
-    divisor              = max(column_count, 1)
-    normalized_penalty   = min(1.0, total_penalty / divisor)
-    score                = round(100 * (1 - normalized_penalty), 2)
-    grade                = first GRADE_THRESHOLDS whose lower bound is <= score
+ total_penalty = sum(penalties)
+ divisor = max(column_count, 1)
+ normalized_penalty = min(1.0, total_penalty / divisor)
+ score = round(100 * (1 - normalized_penalty), 2)
+ grade = first GRADE_THRESHOLDS whose lower bound is <= score
 
 When there are no findings, the score is 100.0 and the grade is A.
 
 The two confidence concepts are documented in
-``backend/docs/scoring.md`` and exposed in the ``components`` JSONB so
-consumers (and Task 7 AI) can inspect them per finding without
+
+consumers (and AI) can inspect them per finding without
 recomputing.
 """
 
@@ -70,13 +70,13 @@ def _clamp01(value: float) -> float:
 
 def detection_confidence(value: float, threshold: float) -> float:
     """Confidence in the measured anomaly, derived from how far the
-    observed value sits above the configured threshold.
+ observed value sits above the configured threshold.
 
-    The result is clamped to ``[0, 1]``. A value exactly at the
-    threshold yields 0.0; a value at ``2 * threshold`` yields 1.0;
-    larger excess stays at 1.0. Threshold is clamped to ``max(threshold, eps)``
-    so a zero threshold still produces a meaningful curve.
-    """
+ The result is clamped to ``[0, 1]``. A value exactly at the
+ threshold yields 0.0; a value at ``2 * threshold`` yields 1.0;
+ larger excess stays at 1.0. Threshold is clamped to ``max(threshold, eps)``
+ so a zero threshold still produces a meaningful curve.
+ """
 
     safe_threshold = threshold if threshold > _EPS else _EPS
     return _clamp01((value - safe_threshold) / safe_threshold)
@@ -90,9 +90,8 @@ def detection_confidence(value: float, threshold: float) -> float:
 def data_error_confidence(kind: FindingKind, value: float) -> float:
     """Confidence that the anomaly is an actual data error.
 
-    All heuristics return a value in ``[0, 1]``. They are deliberately
-    monotonic in the observed value so they remain easy to reason about.
-    """
+ All heuristics return a value in ``[0, 1]``. They are monotonic in the observed value so they remain easy to reason about.
+ """
 
     if kind is FindingKind.MISSINGNESS:
         # More missing values is more likely to be a real error; a tiny
@@ -176,26 +175,26 @@ def compute_quality_score(
 ) -> DatasetQualityScore:
     """Run the deterministic scoring formula over an immutable finding batch.
 
-    Parameters
-    ----------
-    dataset_id, dataset_version_id, profile_id:
-        Identifiers copied verbatim into the result so the persisted row
-        can be traced back to its source. The ``object`` annotation lets
-        callers pass UUIDs or any UUID-like value without coupling the
-        formula to ``uuid.UUID``.
-    findings:
-        The Task 4 finding rows for this profile. Order does not matter.
-    column_count:
-        Number of columns in the dataset version. Used as the
-        normalization divisor so that adding clean columns cannot dilute
-        a critical anomaly's contribution and small datasets are not
-        unfairly penalized.
+ Parameters
+ ----------
+ dataset_id, dataset_version_id, profile_id:
+ Identifiers copied verbatim into the result so the persisted row
+ can be traced back to its source. The ``object`` annotation lets
+ callers pass UUIDs or any UUID-like value without coupling the
+ formula to ``uuid.UUID``.
+ findings:
+ The finding rows for this profile. Order does not matter.
+ column_count:
+ Number of columns in the dataset version. Used as the
+ normalization divisor so that adding clean columns cannot dilute
+ a critical anomaly's contribution and small datasets are not
+ unfairly penalized.
 
-    Returns
-    -------
-    DatasetQualityScore
-        A frozen, fully decomposed score object ready to be persisted.
-    """
+ Returns
+ -------
+ DatasetQualityScore
+ A frozen, fully decomposed score object ready to be persisted.
+ """
 
     materialised = tuple(findings)
     divisor = max(int(column_count), 1)

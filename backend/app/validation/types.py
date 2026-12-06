@@ -1,7 +1,7 @@
-"""Validation domain types (Task 9).
+"""Validation domain types.
 
 Frozen dataclasses describe the structured validation result that the
-``ValidationService`` produces from a Task 8 recommendation. The
+``ValidationService`` produces from a recommendation. The
 service never mutates the source dataset; the ``impact`` field is a
 projected summary, not an applied effect.
 """
@@ -31,14 +31,14 @@ class ValidationStatus(StrEnum):
 class ValidationImpact:
     """Projected impact of the recommendation's constrained operation.
 
-    Every field is optional; only the fields that the operation kind
-    actually projects are populated. ``affected_rows`` is the
-    estimated count of rows that would be changed (or removed) by the
-    operation. ``affected_columns`` is the list of column names that
-    would be modified. ``unexpected_side_effects`` is the deterministic
-    list of risks the preview discovered (for example, "drops the
-    only integer column" or "reduces row count to zero").
-    """
+ Every field is optional; only the fields that the operation kind
+ actually projects are populated. ``affected_rows`` is the
+ estimated count of rows that would be changed (or removed) by the
+ operation. ``affected_columns`` is the list of column names that
+ would be modified. ``unexpected_side_effects`` is the deterministic
+ list of risks the preview discovered (for example, "drops the
+ only integer column" or "reduces row count to zero").
+ """
 
     affected_rows: int | None = None
     affected_columns: tuple[str, ...] = field(default_factory=tuple)
@@ -51,14 +51,14 @@ class ValidationImpact:
 class Validation:
     """A single validation preview result for one recommendation.
 
-    The fields are deliberately self-contained so consumers can
-    render them without re-reading the source rows. The ``status`` is
-    deterministic and bounded to the documented ``ValidationStatus``
-    enum; ``impact`` is a structured summary; ``components`` carries
-    the source pointers (recommendation id, finding ids, latest score
-    id, latest interpretation id, dataset version id) so the
-    validation can be audited.
-    """
+ The fields are self-contained so consumers can
+ render them without re-reading the source rows. The ``status`` is
+ deterministic and bounded to the documented ``ValidationStatus``
+ enum; ``impact`` is a structured summary; ``components`` carries
+ the source pointers (recommendation id, finding ids, latest score
+ id, latest interpretation id, dataset version id) so the
+ validation can be audited.
+ """
 
     validation_id: UUID
     dataset_id: UUID

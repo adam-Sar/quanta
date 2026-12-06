@@ -1,4 +1,4 @@
-"""API contract tests for the Task 11 operator ops routes.
+"""API contract tests for the operator ops routes.
 
 These tests exercise ``GET /metrics`` and ``GET /limits`` against the
 in-process application. The rate-limit middleware runs on every

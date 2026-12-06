@@ -1,7 +1,7 @@
 """Profiling domain types.
 
 These dataclasses are returned by the profile metrics module and consumed
-by the ProfilingService. They are deliberately separate from the
+by the ProfilingService. They are separate from the
 SQLAlchemy models and the API schemas.
 """
 
@@ -23,8 +23,8 @@ class ColumnSamplingFlag(StrEnum):
 @dataclass(frozen=True, slots=True)
 class NumericColumnStats:
     """Summary statistics for numeric columns. Values are optional
-    because non-numeric columns do not produce them.
-    """
+ because non-numeric columns do not produce them.
+ """
 
     min_value: float | None = None
     max_value: float | None = None
@@ -100,8 +100,8 @@ class DatasetProfileResult:
 @dataclass(frozen=True, slots=True)
 class DatasetVersionProfile:
     """Domain representation of a persisted profile artifact, with a
-    stored `metadata` blob for the per-column JSONB metrics.
-    """
+ stored `metadata` blob for the per-column JSONB metrics.
+ """
 
     profile_id: UUID
     dataset_id: UUID

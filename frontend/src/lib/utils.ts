@@ -7,7 +7,7 @@ export function cn(...inputs: ClassValue[]) {
 
 export function formatNumber(value: number | null | undefined, digits = 0): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
-    return "—";
+    return "-";
   }
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: digits,
@@ -17,14 +17,14 @@ export function formatNumber(value: number | null | undefined, digits = 0): stri
 
 export function formatPercent(rate: number | null | undefined, digits = 1): string {
   if (rate === null || rate === undefined || Number.isNaN(rate)) {
-    return "—";
+    return "-";
   }
   return `${(rate * 100).toFixed(digits)}%`;
 }
 
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined || Number.isNaN(bytes)) {
-    return "—";
+    return "-";
   }
   if (bytes < 1024) return `${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];
@@ -38,7 +38,7 @@ export function formatBytes(bytes: number | null | undefined): string {
 }
 
 export function formatRelativeTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
@@ -51,7 +51,7 @@ export function formatRelativeTime(iso: string | null | undefined): string {
 }
 
 export function formatTimestamp(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat("en-US", {
@@ -64,12 +64,12 @@ export function formatTimestamp(iso: string | null | undefined): string {
 }
 
 export function formatDurationMs(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined || Number.isNaN(ms)) return "—";
+  if (ms === null || ms === undefined || Number.isNaN(ms)) return "-";
   if (ms < 1000) return `${Math.round(ms)} ms`;
   return `${(ms / 1000).toFixed(2)} s`;
 }
 
 export function shortHash(sha256: string | null | undefined, length = 10): string {
-  if (!sha256) return "—";
+  if (!sha256) return "-";
   return sha256.slice(0, length);
 }

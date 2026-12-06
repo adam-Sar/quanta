@@ -1,4 +1,4 @@
-"""Unit tests for the Task 5 ScoringService."""
+"""Unit tests for the ScoringService."""
 
 from __future__ import annotations
 

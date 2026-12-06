@@ -1,4 +1,4 @@
-"""Job domain types (Task 10)."""
+"""Job domain types."""
 
 from __future__ import annotations
 
@@ -14,12 +14,12 @@ JOB_FORMULA_VERSION: str = "task10-1.0"
 
 
 class JobKind(StrEnum):
-    """The Task 10 supported job kinds.
+    """The supported job kinds.
 
-    Each value maps 1:1 to one of the existing Task 2-9 analysis
-    operations. The runner dispatches on the kind to the appropriate
-    service method.
-    """
+ Each value maps 1:1 to one of the existing analysis
+ operations. The runner dispatches on the kind to the appropriate
+ service method.
+ """
 
     PROFILE = "profile"
     DETECT = "detect"
@@ -40,7 +40,7 @@ class JobStatus(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Job:
-    """A durable analysis job record (Task 10)."""
+    """A durable analysis job record."""
 
     job_id: UUID
     dataset_id: UUID

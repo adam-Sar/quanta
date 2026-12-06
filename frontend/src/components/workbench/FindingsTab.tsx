@@ -398,7 +398,7 @@ export default function FindingsTab({
                           .replace(/^\w/, (c) => c.toUpperCase());
                         let formatted: string;
                         if (v === null || v === undefined) {
-                          formatted = "—";
+                          formatted = "-";
                         } else if (typeof v === "boolean") {
                           formatted = v ? "Yes" : "No";
                         } else if (typeof v === "number") {

@@ -1,4 +1,4 @@
-"""Persistence queries for validation artifacts (Task 9)."""
+"""Persistence queries for validation artifacts."""
 
 from __future__ import annotations
 

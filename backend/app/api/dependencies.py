@@ -83,7 +83,7 @@ def get_detection_service(
     session: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> DetectionService:
-    """Compose the Task 4 detection service with persistence."""
+    """Compose the detection service with persistence."""
 
     return DetectionService(
         session=session,
@@ -97,7 +97,7 @@ def get_scoring_service(
     session: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ScoringService:
-    """Compose the Task 5 scoring service with persistence."""
+    """Compose the scoring service with persistence."""
 
     return ScoringService(
         session=session,
@@ -111,7 +111,7 @@ def get_history_service(
     session: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> HistoryService:
-    """Compose the Task 6 history service with persistence."""
+    """Compose the history service with persistence."""
 
     return HistoryService(
         session=session,
@@ -124,7 +124,7 @@ def get_reasoning_service(
     session: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ReasoningService:
-    """Compose the Task 7 AI reasoning service with persistence."""
+    """Compose the AI reasoning service with persistence."""
 
     provider: LLMProvider
     api_key = settings.resolved_gemini_api_key
@@ -148,7 +148,7 @@ def get_recommendation_service(
     session: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> RecommendationService:
-    """Compose the Task 8 deterministic recommendation service with persistence."""
+    """Compose the deterministic recommendation service with persistence."""
 
     return RecommendationService(
         session=session,
@@ -185,7 +185,7 @@ def get_validation_service(
     session: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ValidationService:
-    """Compose the Task 9 deterministic validation service with persistence."""
+    """Compose the deterministic validation service with persistence."""
 
     recommendation_service = get_recommendation_service(session, settings)
     return ValidationService(
@@ -211,7 +211,7 @@ def get_job_service(
     session: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> JobService:
-    """Compose the Task 10 durable analysis jobs service with persistence."""
+    """Compose the durable analysis jobs service with persistence."""
 
     return JobService(
         session=session,

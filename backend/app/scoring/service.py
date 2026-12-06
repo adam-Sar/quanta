@@ -1,4 +1,4 @@
-"""Scoring orchestration over a stored detection batch (Task 5).
+"""Scoring orchestration over a stored detection batch.
 
 The service reads the latest immutable detection batch for a dataset
 (or a specific profile's batch) and persists a fresh

@@ -1,4 +1,4 @@
-"""Persistence queries for quality score artifacts (Task 5)."""
+"""Persistence queries for quality score artifacts."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""In-memory sliding-window rate limiter (Task 11).
+"""In-memory sliding-window rate limiter.
 
 A bounded, thread-safe counter keyed by ``(client_key, scope)`` that
 enforces a max number of calls inside a rolling time window. The
@@ -7,7 +7,7 @@ is sufficient for the local-development and single-node deployment
 shapes documented in ``backend.md``. A future task may replace this
 with a Redis-backed implementation without changing the call site.
 
-The limiter deliberately avoids any clock math beyond
+The limiter avoids any clock math beyond
 ``time.monotonic_ns`` so it is unaffected by wall-clock skew and
 survives system suspend cleanly.
 """
@@ -37,11 +37,11 @@ class RateLimitDecision:
 class SlidingWindowRateLimiter:
     """A thread-safe sliding-window counter.
 
-    Each call to ``check`` records the current timestamp in a deque
-    keyed by ``(client_key, scope)``. Old timestamps older than the
-    window are evicted before counting. ``capacity`` calls per
-    ``window_seconds`` are allowed per key.
-    """
+ Each call to ``check`` records the current timestamp in a deque
+ keyed by ``(client_key, scope)``. Old timestamps older than the
+ window are evicted before counting. ``capacity`` calls per
+ ``window_seconds`` are allowed per key.
+ """
 
     def __init__(self, *, capacity: int, window_seconds: float) -> None:
         if capacity < 1:

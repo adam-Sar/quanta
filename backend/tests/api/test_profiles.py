@@ -1,4 +1,4 @@
-"""API tests for the deterministic profiling endpoints (Task 3)."""
+"""API tests for the deterministic profiling endpoints."""
 
 from __future__ import annotations
 

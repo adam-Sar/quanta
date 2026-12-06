@@ -1,4 +1,4 @@
-"""AI failures that map to safe HTTP envelopes (Task 7)."""
+"""AI failures that map to safe HTTP envelopes."""
 
 from __future__ import annotations
 

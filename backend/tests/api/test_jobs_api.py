@@ -1,4 +1,4 @@
-"""API contract tests for the Task 10 durable analysis jobs endpoints.
+"""API contract tests for the durable analysis jobs endpoints.
 
 The routes are small. We exercise the happy path (201 with a
 succeeded row), the 404 paths for unknown datasets and unknown job

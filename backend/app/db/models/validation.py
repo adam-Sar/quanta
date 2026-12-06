@@ -1,7 +1,7 @@
-"""Validation ORM model (Task 9).
+"""Validation ORM model.
 
 A ``Validation`` row is an immutable artifact that captures the
-deterministic preview of a Task 8 recommendation against the source
+deterministic preview of a recommendation against the source
 file. Re-running a validation creates a new row; existing rows are
 never mutated.
 

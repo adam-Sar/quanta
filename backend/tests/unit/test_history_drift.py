@@ -1,4 +1,4 @@
-"""Unit tests for the deterministic drift detectors (Task 6)."""
+"""Unit tests for the deterministic drift detectors."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Persistence queries for AI interpretation artifacts (Task 7)."""
+"""Persistence queries for AI interpretation artifacts."""
 
 from __future__ import annotations
 

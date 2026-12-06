@@ -1,4 +1,4 @@
-"""Unit tests for the deterministic schema comparison (Task 6)."""
+"""Unit tests for the deterministic schema comparison."""
 
 from __future__ import annotations
 

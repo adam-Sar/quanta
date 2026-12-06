@@ -1,6 +1,6 @@
-"""Unit tests for the Task 9 deterministic validation preview engine.
+"""Unit tests for the deterministic validation preview engine.
 
-The formula is pure: it takes a Task 8 recommendation domain object,
+The formula is pure: it takes a recommendation domain object,
 the persisted source file path, and the dataset format; it returns a
 ``ValidationPreview`` with a status and a structured impact. These
 tests cover every operation kind plus the document validation case.

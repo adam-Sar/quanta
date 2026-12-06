@@ -1,7 +1,7 @@
-"""AIInterpretation ORM model (Task 7).
+"""AIInterpretation ORM model.
 
 A ``AIInterpretation`` row is an immutable artifact that captures one
-structured interpretation of the Task 4 findings bound to a profile.
+structured interpretation of the findings bound to a profile.
 Re-running interpretation on the same profile creates a new row;
 existing rows are never mutated. The ``provider_name`` and
 ``model_name`` columns preserve the audit trail.

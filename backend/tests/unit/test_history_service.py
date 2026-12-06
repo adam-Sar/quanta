@@ -1,4 +1,4 @@
-"""Unit tests for the Task 6 HistoryService against in-memory SQLite."""
+"""Unit tests for the HistoryService against in-memory SQLite."""
 
 from __future__ import annotations
 

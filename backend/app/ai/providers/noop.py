@@ -1,4 +1,4 @@
-"""Deterministic Noop LLM provider (Task 7).
+"""Deterministic Noop LLM provider.
 
 The Noop provider is the default when ``LLM_PROVIDER`` is unset or
 explicitly set to ``noop``. It produces a stable, schema-valid

@@ -1,14 +1,13 @@
-"""Job execution dispatcher (Task 10).
+"""Job execution dispatcher.
 
-The runner maps a ``JobKind`` to one of the existing Task 2-9
-service methods and produces a ``(status, result, error)`` tuple.
+The runner maps a ``JobKind`` to one of the existing service methods and produces a ``(status, result, error)`` tuple.
 It is **synchronous** in Task 10: the request handler runs the
-pipeline inline and persists the outcome. The Task 11 hardening
-task may introduce a real worker, but Task 10 deliberately keeps
+pipeline inline and persists the outcome. The hardening
+task may introduce a real worker, but keeps
 the implementation boring and deterministic.
 
 The runner never mutates the original file. It consumes the
-immutable upstream rows (Task 2-9) and lets the wrapped services
+immutable upstream rows and lets the wrapped services
 persist their own immutable rows in their own single transactions.
 """
 
@@ -81,15 +80,15 @@ def run_job(
     recommendation_service: RecommendationService,
     validation_service: ValidationService,
 ) -> JobOutcome:
-    """Dispatch one ``JobKind`` to the matching Task 2-9 service method.
+    """Dispatch one ``JobKind`` to the matching service method.
 
-    Returns a structured ``JobOutcome`` that the service layer turns
-    into a Job row update. Catches ``ApplicationError``-like exceptions
-    raised by the wrapped services and translates them into a
-    ``failed`` outcome with a JSON-safe ``error`` payload; any
-    unexpected exception is re-raised so the caller can roll back the
-    transaction cleanly.
-    """
+ Returns a structured ``JobOutcome`` that the service layer turns
+ into a Job row update. Catches ``ApplicationError``-like exceptions
+ raised by the wrapped services and translates them into a
+ ``failed`` outcome with a JSON-safe ``error`` payload; any
+ unexpected exception is re-raised so the caller can roll back the
+ transaction cleanly.
+ """
 
     # Local import keeps the module light and avoids a circular
     # import: ``JobService`` imports the runner, and the runner only

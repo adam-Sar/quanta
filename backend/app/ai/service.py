@@ -1,11 +1,11 @@
-"""AI reasoning orchestration (Task 7).
+"""AI reasoning orchestration.
 
-The service reads the immutable Task 4 finding rows bound to the
+The service reads the immutable finding rows bound to the
 latest profile, builds a bounded prompt, calls the configured
 ``LLMProvider``, validates the structured response, and persists a
 fresh immutable ``ai_interpretations`` row in a single transaction.
 It never re-profiles data, never computes statistics, and never
-mutates the upstream Task 2-6 rows.
+mutates the upstream rows.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Unit tests for the Task 4 deterministic detectors."""
+"""Unit tests for the deterministic detectors."""
 
 from __future__ import annotations
 

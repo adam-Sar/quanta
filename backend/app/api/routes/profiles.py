@@ -1,4 +1,4 @@
-"""HTTP routes for deterministic dataset profiling (Task 3)."""
+"""HTTP routes for deterministic dataset profiling."""
 
 from __future__ import annotations
 

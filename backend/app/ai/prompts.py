@@ -1,8 +1,7 @@
-"""Prompt construction for the AI reasoning layer (Task 7).
+"""Prompt construction for the AI reasoning layer.
 
-The prompt deliberately carries a bounded, structured context:
-Task 4 finding summaries plus a small slice of the Task 3
-profile metrics. It never embeds raw dataset rows. The expected
+The prompt carries a bounded, structured context:
+finding summaries plus a small slice of the profile metrics. It never embeds raw dataset rows. The expected
 response shape is a Pydantic model that the provider must
 materialize; free-form text output is rejected.
 """
@@ -49,9 +48,9 @@ def build_interpretation_prompt(
 ) -> str:
     """Return the deterministic prompt the LLM provider receives.
 
-    The prompt is plain text so any provider can consume it. The
-    expected response is ``InterpretationResponseSchema``.
-    """
+ The prompt is plain text so any provider can consume it. The
+ expected response is ``InterpretationResponseSchema``.
+ """
 
     header = (
         "You are a deterministic data quality analyst. Read the\n"

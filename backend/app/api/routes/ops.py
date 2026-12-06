@@ -1,11 +1,11 @@
-"""Operator-facing ops routes (Task 11).
+"""Operator-facing ops routes.
 
 * ``GET /metrics`` returns the in-process ``RequestMetricsRecorder``
-  snapshot (count, total/avg/min/max duration, by-status / by-path
-  counts, and the bounded recent-observation list).
+ snapshot (count, total/avg/min/max duration, by-status / by-path
+ counts, and the bounded recent-observation list).
 * ``GET /limits`` returns the active operator-facing limits so the
-  frontend can render a "what's the API enforcing right now" page
-  without having to parse env vars.
+ frontend can render a "what's the API enforcing right now" page
+ without having to parse env vars.
 """
 
 from __future__ import annotations

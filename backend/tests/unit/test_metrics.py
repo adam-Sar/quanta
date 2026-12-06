@@ -1,4 +1,4 @@
-"""Unit tests for the Task 11 in-process request metrics recorder."""
+"""Unit tests for the in-process request metrics recorder."""
 
 from __future__ import annotations
 

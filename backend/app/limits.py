@@ -1,4 +1,4 @@
-"""Pure helpers for enforcing operator-facing limits (Task 11).
+"""Pure helpers for enforcing operator-facing limits.
 
 Routes that accept a JSON or file body (e.g. dataset ingest and job
 dispatch) call ``enforce_max_request_bytes`` after reading the

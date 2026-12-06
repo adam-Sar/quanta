@@ -1,4 +1,4 @@
-"""HTTP routes for the recommendations layer (Task 8)."""
+"""HTTP routes for the recommendations layer."""
 
 from __future__ import annotations
 

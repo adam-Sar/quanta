@@ -1,7 +1,7 @@
-"""History domain types (Task 6).
+"""History domain types.
 
 Frozen dataclasses describe the deterministic comparison between two
-dataset versions. They are deliberately separate from the SQLAlchemy
+dataset versions. They are separate from the SQLAlchemy
 model and the Pydantic API schemas.
 """
 
@@ -23,11 +23,11 @@ SCHEMA_CHANGE_TYPES = ("added", "removed", "type_changed")
 class DriftSeverity(StrEnum):
     """Documented drift severity bands.
 
-    Numeric thresholds and the rationale live in
-    ``backend/docs/history.md``. The bands are intentionally coarser
-    than the Task 4 finding severities so consumers can quickly tell
-    whether a comparison warrants attention.
-    """
+ Numeric thresholds and the rationale live in
+ The bands are intentionally coarser
+ than the finding severities so consumers can quickly tell
+ whether a comparison warrants attention.
+ """
 
     INFO = "info"
     LOW = "low"
@@ -36,7 +36,7 @@ class DriftSeverity(StrEnum):
     CRITICAL = "critical"
 
 
-# Documented thresholds (Task 6). Bump ``HISTORY_FORMULA_VERSION`` when
+# Documented thresholds. Bump ``HISTORY_FORMULA_VERSION`` when
 # any of these change in a non-backward-compatible way.
 DEFAULT_NUMERIC_RELATIVE_CHANGE_MEDIUM: float = 0.20
 DEFAULT_NUMERIC_RELATIVE_CHANGE_HIGH: float = 0.50
@@ -91,10 +91,10 @@ class NumericDrift:
 class CategoricalDrift:
     """A single categorical drift signal computed via PSI.
 
-    PSI is the population-stability index: ``sum((p_target - p_base) *
-    ln(p_target / p_base))``. We only consider the union of the top
-    values from the two sides to keep the test bounded.
-    """
+ PSI is the population-stability index: ``sum((p_target - p_base) *
+ ln(p_target / p_base))``. We only consider the union of the top
+ values from the two sides to keep the test bounded.
+ """
 
     column: str
     metric: Literal["psi"]
@@ -117,7 +117,7 @@ class DistributionDrift:
 
 @dataclass(frozen=True, slots=True)
 class ScoreDrift:
-    """The change in the Task 5 0-100 score between two scoring runs."""
+    """The change in the 0-100 score between two scoring runs."""
 
     base_score: float | None
     target_score: float | None
@@ -158,10 +158,10 @@ class DatasetComparison:
 class LineageEdge:
     """A directed edge in a dataset's version chain.
 
-    ``to_version`` was created by uploading a new file in place of
-    ``from_version``. Edges are derived from the version numbers; they
-    are not persisted.
-    """
+ ``to_version`` was created by uploading a new file in place of
+ ``from_version``. Edges are derived from the version numbers; they
+ are not persisted.
+ """
 
     dataset_id: object  # ``UUID`` in production; loose to support tests.
     from_version_id: object  # ``UUID`` in production.

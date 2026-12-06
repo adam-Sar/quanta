@@ -1,12 +1,12 @@
-"""Validation orchestration (Task 9).
+"""Validation orchestration.
 
-The service consumes a Task 8 recommendation row, runs the
+The service consumes a recommendation row, runs the
 deterministic preview engine over the persisted source file, and
 persists a fresh immutable ``Validation`` row in a single transaction.
 The service never mutates the source file; the ``impact`` field is a
 projected summary, not an applied effect. The actual apply call,
 which would create a new immutable dataset version, is **explicitly
-out of scope** and lands in a later task.
+
 """
 
 from __future__ import annotations

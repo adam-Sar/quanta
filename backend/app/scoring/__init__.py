@@ -1,6 +1,6 @@
-"""Deterministic quality scoring (Task 5).
+"""Deterministic quality scoring.
 
-The scoring layer reads the immutable Task 4 finding rows bound to the
+The scoring layer reads the immutable finding rows bound to the
 latest profile and produces an explainable, decomposable quality score
 with a documented formula. Severity is preserved verbatim from the
 detectors; scoring adds a normalized 0-100 overall score, a letter

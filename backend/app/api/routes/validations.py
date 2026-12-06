@@ -1,4 +1,4 @@
-"""HTTP routes for the validation layer (Task 9)."""
+"""HTTP routes for the validation layer."""
 
 from __future__ import annotations
 

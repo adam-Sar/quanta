@@ -1,6 +1,6 @@
 """Detection domain package.
 
-Task 4 introduces deterministic, threshold-based quality findings
+introduces deterministic, threshold-based quality findings
 derived from the immutable profiling artifacts produced in Task 3.
 Each finding is a small structured record (kind, severity, column,
 metric, observed value, threshold, details) persisted alongside the

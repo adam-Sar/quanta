@@ -45,9 +45,9 @@ def missingness_detector(
 ) -> DetectorResult:
     """Flag columns whose null rate exceeds the configured threshold.
 
-    The threshold comes from ``Settings.profile_null_threshold`` (default
-    0.5). Empty samples (``sample_size == 0``) are skipped.
-    """
+ The threshold comes from ``Settings.profile_null_threshold`` (default
+ 0.5). Empty samples (``sample_size == 0``) are skipped.
+ """
 
     findings: list[Finding] = []
     for column in columns:
@@ -83,9 +83,9 @@ def missingness_detector(
 def _cardinality_severity(distinct_rate: float, sample_size: int) -> FindingSeverity:
     """Map a high-cardinality column to a severity band.
 
-    Distinct rate is ``distinct / non_null_count``; for sampled profiles
-    the threshold drops to 80% of non-null.
-    """
+ Distinct rate is ``distinct / non_null_count``; for sampled profiles
+ the threshold drops to 80% of non-null.
+ """
 
     if sample_size < 100:
         return FindingSeverity.INFO
@@ -140,10 +140,10 @@ def duplicates_detector(
 ) -> DetectorResult:
     """Flag when the dataset's distinct-row ratio is low.
 
-    We approximate duplicate rows using the dataset's overall sample
-    size and the row count reported in the profile. This is an upper
-    bound: it only counts exact duplicates across the sampled frame.
-    """
+ We approximate duplicate rows using the dataset's overall sample
+ size and the row count reported in the profile. This is an upper
+ bound: it only counts exact duplicates across the sampled frame.
+ """
 
     if full_row_count <= 0 or distinct_count <= 0:
         return DetectorResult(kind=FindingKind.DUPLICATES, findings=())
@@ -185,10 +185,10 @@ def invalid_values_detector(
 ) -> DetectorResult:
     """Flag string columns whose top values include obvious sentinels.
 
-    We use a small, opinionated set of placeholder values that should
-    not appear in clean data. This is intentionally simple; richer
-    type-aware validation lives in later tasks.
-    """
+ We use a small, opinionated set of placeholder values that should
+ not appear in clean data. This is intentionally simple; richer
+ type-aware validation lives in later tasks.
+ """
 
     sentinels = {"", "n/a", "na", "null", "none", "undefined", "-"}
     findings: list[Finding] = []
@@ -230,11 +230,11 @@ def outlier_detector(
 ) -> DetectorResult:
     """Flag numeric columns where the mean is far from the median.
 
-    We use a robust mean-vs-median ratio. A large absolute difference
-    suggests heavy tails or mistakes in the data. The detector is
-    threshold-driven; statistical tests are intentionally out of scope
-    for Task 4.
-    """
+ We use a robust mean-vs-median ratio. A large absolute difference
+ suggests heavy tails or mistakes in the data. The detector is
+
+ for Task 4.
+ """
 
     findings: list[Finding] = []
     for column in columns:
@@ -285,12 +285,12 @@ def _column_views(
 ) -> list[ColumnProfileResult]:
     """Normalise ``profile.columns`` to ``ColumnProfileResult`` views.
 
-    The persisted ``DatasetVersionProfile`` carries a different
-    dataclass, but the JSONB ``metrics`` dict on each column has the
-    same shape that the in-memory ``_result_to_metrics`` produces, so we
-    rebuild the lightweight ``ColumnProfileResult`` here without touching
-    the database.
-    """
+ The persisted ``DatasetVersionProfile`` carries a different
+ dataclass, but the JSONB ``metrics`` dict on each column has the
+ same shape that the in-memory ``_result_to_metrics`` produces, so we
+ rebuild the lightweight ``ColumnProfileResult`` here without touching
+ the database.
+ """
     views: list[ColumnProfileResult] = []
     for column in profile.columns:
         # In-memory ``ColumnProfileResult`` already carries every typed
@@ -371,7 +371,7 @@ def run_all_detectors(
     *,
     missingness_threshold: float,
 ) -> tuple[Finding, ...]:
-    """Run every Task 4 detector against a profile and merge the results."""
+    """Run every detector against a profile and merge the results."""
 
     columns = _column_views(profile)
     exact_dups = getattr(profile, "exact_duplicate_count", None)
@@ -400,11 +400,11 @@ def run_all_detectors(
 def _approx_distinct_row_count(columns: list[ColumnProfileResult]) -> int:
     """Use the smallest non-null distinct count as a row-level proxy.
 
-    This is an upper bound, not a true distinct-row count. With a single
-    column we cannot recover exact row uniqueness, but reporting 0 is
-    misleading and the downstream ``duplicates_detector`` clamps to
-    ``max(row - distinct, 0)``.
-    """
+ This is an upper bound, not a true distinct-row count. With a single
+ column we cannot recover exact row uniqueness, but reporting 0 is
+ misleading and the downstream ``duplicates_detector`` clamps to
+ ``max(row - distinct, 0)``.
+ """
 
     if not columns:
         return 0

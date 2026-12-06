@@ -34,15 +34,15 @@ def application(settings: Settings) -> FastAPI:
 def _reset_process_state() -> Generator[None, None, None]:
     """Reset process-wide state (rate limiter + metrics recorder) per test.
 
-    The Task 11 hardening moved the rate limiter and request metrics
-    recorder to module-level singletons so the ``GET /metrics`` and
-    rate-limit middleware can share state across the process. Without
-    this fixture, earlier tests' usage would leak into later tests
-    and surface as spurious 429s or inflated recent-observation
-    counts. The autouse=True scope is intentional: every test in the
-    suite must start with a clean rate-limit window and empty
-    metrics buffer.
-    """
+ The hardening moved the rate limiter and request metrics
+ recorder to module-level singletons so the ``GET /metrics`` and
+ rate-limit middleware can share state across the process. Without
+ this fixture, earlier tests' usage would leak into later tests
+ and surface as spurious 429s or inflated recent-observation
+ counts. The autouse=True scope is intentional: every test in the
+ suite must start with a clean rate-limit window and empty
+ metrics buffer.
+ """
 
     reset_limiter()
     RECORDER.reset()

@@ -1,4 +1,4 @@
-"""Unit tests for the Task 11 limits helper."""
+"""Unit tests for the limits helper."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""AI interpretation API schemas (Task 7)."""
+"""AI interpretation API schemas."""
 
 from __future__ import annotations
 

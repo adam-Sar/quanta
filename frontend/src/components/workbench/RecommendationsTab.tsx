@@ -58,7 +58,7 @@ function formatParamLabel(key: string): string {
 }
 
 function formatParamValue(value: unknown): string {
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined) return "-";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) {
     if (value.length === 0) return "None";
@@ -339,7 +339,7 @@ function ValidationHistoryPanel({
                   Affected columns
                 </div>
                 <div className="font-mono text-[13px] font-medium">
-                  {latestValidation.impact.affected_columns.join(", ") || "—"}
+                  {latestValidation.impact.affected_columns.join(", ") || "-"}
                 </div>
               </div>
             </div>

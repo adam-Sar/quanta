@@ -1,4 +1,4 @@
-"""API tests for the Task 8 deterministic recommendations endpoints."""
+"""API tests for the deterministic recommendations endpoints."""
 
 from __future__ import annotations
 

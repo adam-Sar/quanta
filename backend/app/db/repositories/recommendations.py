@@ -1,4 +1,4 @@
-"""Persistence queries for recommendation artifacts (Task 8)."""
+"""Persistence queries for recommendation artifacts."""
 
 from __future__ import annotations
 

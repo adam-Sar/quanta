@@ -1,4 +1,4 @@
-"""Job API schemas (Task 10)."""
+"""Job API schemas."""
 
 from __future__ import annotations
 

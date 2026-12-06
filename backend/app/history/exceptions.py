@@ -1,4 +1,4 @@
-"""History failures that map to safe HTTP envelopes (Task 6)."""
+"""History failures that map to safe HTTP envelopes."""
 
 from __future__ import annotations
 

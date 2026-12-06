@@ -1,4 +1,4 @@
-"""History API schemas (Task 6)."""
+"""History API schemas."""
 
 from __future__ import annotations
 

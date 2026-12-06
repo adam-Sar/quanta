@@ -1,4 +1,4 @@
-"""Unit tests for the Task 8 recommendations rule engine and service."""
+"""Unit tests for the recommendations rule engine and service."""
 
 from __future__ import annotations
 

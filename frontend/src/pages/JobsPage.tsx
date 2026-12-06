@@ -61,7 +61,7 @@ function formatJobOutcome(job: JobResponse): string {
 
   const res = job.result ?? {};
   if (Object.keys(res).length === 0) {
-    return job.status === "pending" || job.status === "running" ? "In progress" : "—";
+    return job.status === "pending" || job.status === "running" ? "In progress" : "-";
   }
 
   if (job.kind === "score" && typeof res.score === "number") {

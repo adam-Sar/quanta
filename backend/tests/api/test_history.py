@@ -1,4 +1,4 @@
-"""API tests for the deterministic history endpoints (Task 6).
+"""API tests for the deterministic history endpoints.
 
 The HTTP routes cover lineage lookups and the comparison validation
 contract. The successful ``POST /comparisons`` flow is exercised at

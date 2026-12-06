@@ -1,7 +1,7 @@
 """Detection domain types.
 
 These dataclasses are produced by the deterministic detectors and
-consumed by the detection service. They are deliberately separate from
+consumed by the detection service. They are separate from
 the SQLAlchemy model and the Pydantic API schemas.
 """
 
@@ -37,14 +37,14 @@ class FindingSeverity(StrEnum):
 class Finding:
     """A single quality finding produced by one detector for one column.
 
-    Findings are immutable. Re-running detection creates a new set of
-    Finding rows; existing rows are not mutated.
+ Findings are immutable. Re-running detection creates a new set of
+ Finding rows; existing rows are not mutated.
 
-    ``id`` is optional because the domain dataclass is also produced by
-    pure code paths that do not have a persisted UUID (for example,
-    the Task 8 recommendation rule engine). Service layers that read
-    a persisted ``Finding`` row populate ``id`` from the ORM row.
-    """
+ ``id`` is optional because the domain dataclass is also produced by
+ pure code paths that do not have a persisted UUID (for example,
+ the recommendation rule engine). Service layers that read
+ a persisted ``Finding`` row populate ``id`` from the ORM row.
+ """
 
     id: UUID | None = None
     kind: FindingKind = FindingKind.MISSINGNESS

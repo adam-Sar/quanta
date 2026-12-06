@@ -1,4 +1,4 @@
-"""In-process request metrics (Task 11).
+"""In-process request metrics.
 
 A bounded ring buffer of per-request observations (path, status, method,
 duration). The buffer is small, thread-safe, and intended for the
