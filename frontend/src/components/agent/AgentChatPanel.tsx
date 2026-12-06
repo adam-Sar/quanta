@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import Markdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   ArrowUpRight,
   Bot,
@@ -35,6 +37,80 @@ const STARTER_PROMPTS = [
   "Are any current recommendations unsafe for this table's meaning?",
   "Check rare values and numeric quantiles before suggesting fixes.",
 ];
+
+const markdownComponents: Components = {
+  p: ({ children }) => <p className="my-1.5 first:mt-0 last:mb-0 leading-relaxed">{children}</p>,
+  h1: ({ children }) => (
+    <h1 className="mt-3 mb-1.5 first:mt-0 text-[15px] font-semibold text-[var(--text-primary)]">
+      {children}
+    </h1>
+  ),
+  h2: ({ children }) => (
+    <h2 className="mt-3 mb-1.5 first:mt-0 text-[14px] font-semibold text-[var(--text-primary)]">
+      {children}
+    </h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="mt-2.5 mb-1 first:mt-0 text-[13px] font-semibold text-[var(--text-primary)]">
+      {children}
+    </h3>
+  ),
+  h4: ({ children }) => (
+    <h4 className="mt-2 mb-1 first:mt-0 text-[13px] font-medium text-[var(--text-primary)]">
+      {children}
+    </h4>
+  ),
+  ul: ({ children }) => <ul className="my-1.5 ml-4 list-disc space-y-1">{children}</ul>,
+  ol: ({ children }) => <ol className="my-1.5 ml-4 list-decimal space-y-1">{children}</ol>,
+  li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+  strong: ({ children }) => (
+    <strong className="font-semibold text-[var(--text-primary)]">{children}</strong>
+  ),
+  hr: () => <hr className="my-2.5 border-[var(--border-hairline)]" />,
+  blockquote: ({ children }) => (
+    <blockquote className="my-2 border-l-2 border-[var(--border-strong)] pl-3 text-[var(--text-secondary)]">
+      {children}
+    </blockquote>
+  ),
+  pre: ({ children }) => (
+    <pre className="my-2 overflow-x-auto rounded-[var(--radius-input)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 font-mono text-[12px] text-[var(--text-primary)] [&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0">
+      {children}
+    </pre>
+  ),
+  code: ({ children }) => (
+    <code className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1 py-0.5 font-mono text-[12px] text-[var(--text-primary)]">
+      {children}
+    </code>
+  ),
+  table: ({ children }) => (
+    <div className="my-2 overflow-x-auto rounded-[var(--radius-input)] border border-[var(--border-hairline)]">
+      <table className="w-full border-collapse text-left text-[12px]">{children}</table>
+    </div>
+  ),
+  thead: ({ children }) => (
+    <thead className="bg-[var(--bg-surface)] text-[var(--text-secondary)]">{children}</thead>
+  ),
+  th: ({ children }) => (
+    <th className="border-b border-[var(--border-hairline)] px-2.5 py-1.5 font-medium">
+      {children}
+    </th>
+  ),
+  td: ({ children }) => (
+    <td className="border-t border-[var(--border-hairline)] px-2.5 py-1.5 text-[var(--text-primary)]">
+      {children}
+    </td>
+  ),
+  a: ({ href, children }) => (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer noopener"
+      className="text-[var(--accent-primary)] underline underline-offset-2"
+    >
+      {children}
+    </a>
+  ),
+};
 
 export function AgentChatPanel({
   datasetId,
@@ -212,7 +288,15 @@ export function AgentChatPanel({
                       : "mr-auto max-w-[92%] space-y-2.5 rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3 text-[13px] text-[var(--text-primary)]"
                   }
                 >
-                  <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+                  {isUser ? (
+                    <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+                  ) : (
+                    <div className="min-w-0 leading-relaxed">
+                      <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                        {msg.content}
+                      </Markdown>
+                    </div>
+                  )}
 
                   {!isUser && msg.tool_events.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">

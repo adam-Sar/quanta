@@ -578,7 +578,8 @@ describe("AgentChatPanel autoPrompt & context binding", () => {
           message_id: "m-2",
           thread_id: "th-1",
           role: "assistant",
-          content: "This removes 2 exact duplicate rows safely.",
+          content:
+            "This removes 2 exact duplicate rows safely.\n\n- **Finding:** Clean `Code` column.\n\n| Code | Symbol |\n|---|---|\n| USD | $ |",
           tool_events: [{ name: "sample_dataset_rows", summary: "Sampled 10 rows from v1" }],
           proposed_recommendation_ids: [],
           pending_action: {
@@ -633,6 +634,10 @@ describe("AgentChatPanel autoPrompt & context binding", () => {
         screen.getByText("This removes 2 exact duplicate rows safely."),
       ).toBeInTheDocument();
     });
+    expect(screen.getByText("Finding:").tagName).toBe("STRONG");
+    expect(screen.getAllByText("Code")[0]?.closest("code")).not.toBeNull();
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText("USD")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Confirm & apply/i })).toBeInTheDocument();
   });
 });
