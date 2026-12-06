@@ -66,7 +66,7 @@ export default function JobsPage() {
             Analysis jobs
           </h1>
           <p className="mt-1.5 text-[14px] text-[var(--text-secondary)]">
-            Durable, auditable analysis runs wrapping profiling, detection, scoring, recommendations, and validation previews.
+            Run background profiling, detection, scoring, and recommendation jobs.
           </p>
         </div>
       </div>
@@ -74,20 +74,20 @@ export default function JobsPage() {
       {datasets.length === 0 && !loadingDatasets ? (
         <EmptyState
           icon={PlaySquare}
-          title="No datasets available"
-          description="Ingest a dataset first to inspect or dispatch durable analysis jobs."
+          title="No datasets yet"
+          description="Upload a dataset before running analysis jobs."
         />
       ) : (
         <>
           <Card>
             <CardHeader>
-              <CardTitle>Dispatch durable job</CardTitle>
+              <CardTitle>Run job</CardTitle>
               {activeDatasetId && (
                 <Link
                   to={`/datasets/${activeDatasetId}`}
                   className="text-[12px] font-medium text-[var(--accent-primary)] hover:underline"
                 >
-                  Open dataset workbench
+                  Open dataset
                 </Link>
               )}
             </CardHeader>
@@ -149,7 +149,7 @@ export default function JobsPage() {
 
           <Card className="overflow-hidden">
             <CardHeader>
-              <CardTitle>Job ledger</CardTitle>
+              <CardTitle>Recent jobs</CardTitle>
               <span className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">
                 {jobsData?.pagination.total_items ?? 0} runs
               </span>
@@ -158,7 +158,7 @@ export default function JobsPage() {
               <div className="p-6 text-[13px] text-[var(--text-muted)]">Loading jobs...</div>
             ) : (jobsData?.items.length ?? 0) === 0 ? (
               <div className="p-8 text-center text-[13px] text-[var(--text-muted)]">
-                No durable jobs recorded for this dataset yet.
+                No jobs recorded for this dataset yet.
               </div>
             ) : (
               <Table>

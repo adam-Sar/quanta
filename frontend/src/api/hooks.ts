@@ -25,9 +25,7 @@ import type {
 } from "./types";
 
 export const queryKeys = {
-  readiness: ["ops", "readiness"] as const,
   limits: ["ops", "limits"] as const,
-  metrics: ["ops", "metrics"] as const,
   datasets: (page: number, pageSize: number) => ["datasets", page, pageSize] as const,
   dataset: (id: string) => ["dataset", id] as const,
   versions: (id: string) => ["dataset", id, "versions"] as const,
@@ -60,29 +58,11 @@ export function isNotReadyConflict(error: unknown): boolean {
   return error instanceof QuantaApiError && error.status === 409;
 }
 
-export function useReadiness() {
-  return useQuery({
-    queryKey: queryKeys.readiness,
-    queryFn: opsApi.getReadiness,
-    refetchInterval: 30_000,
-    retry: false,
-  });
-}
-
 export function useLimits() {
   return useQuery({
     queryKey: queryKeys.limits,
     queryFn: opsApi.getLimits,
     staleTime: 60_000,
-    retry: retryUnlessMissingOrConflict,
-  });
-}
-
-export function useMetrics() {
-  return useQuery({
-    queryKey: queryKeys.metrics,
-    queryFn: opsApi.getMetrics,
-    refetchInterval: 10_000,
     retry: retryUnlessMissingOrConflict,
   });
 }

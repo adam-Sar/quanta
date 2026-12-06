@@ -292,9 +292,9 @@ export default function ProfileTab({
       {notProfiledYet && (
         <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[#bae6fd] bg-[var(--accent-subtle)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-[13px] text-[var(--text-primary)]">
-            <span className="font-medium">Schema ingested, profile not computed yet.</span>{" "}
+            <span className="font-medium">Not profiled yet.</span>{" "}
             <span className="text-[var(--text-secondary)]">
-              Run Polars profiling to compute null rates, distinct counts, numeric distributions, and top values.
+              Run profiling to compute null rates, distinct counts, and column distributions.
             </span>
           </div>
           {isLatestVersion && (
@@ -621,7 +621,7 @@ export default function ProfileTab({
                 ) : (
                   <div className="flex flex-col items-center py-8 text-center text-[13px] text-[var(--text-muted)]">
                     <BarChart3 className="mb-2 h-5 w-5" strokeWidth={1.5} />
-                    Run profiling to inspect value distributions and column statistics.
+                    Run profiling to inspect stats for this column.
                   </div>
                 )}
 
@@ -664,7 +664,7 @@ export default function ProfileTab({
             </>
           ) : (
             <CardContent className="py-10 text-center text-[13px] text-[var(--text-muted)]">
-              Select a column to inspect its distribution.
+              Select a column to inspect.
             </CardContent>
           )}
         </Card>

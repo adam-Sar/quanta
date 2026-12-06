@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, Info, Play, Sparkles } from "lucide-react";
+import { ArrowUpRight, Bot, Info, Play } from "lucide-react";
 import { useDatasetMutations, useInterpretations } from "@/api/hooks";
 import type { FindingResponse } from "@/api/types";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -58,16 +58,16 @@ export default function AIReasoningTab({
           />
         )}
         <EmptyState
-          icon={Sparkles}
+          icon={Bot}
           title={
             detectionsReady
-              ? "No AI interpretation generated yet"
-              : "Findings required for AI reasoning"
+              ? "No AI interpretation yet"
+              : "Findings required"
           }
           description={
             detectionsReady
-              ? "Run the advisory reasoning layer over persisted findings to synthesize likely root causes and affected columns."
-              : "AI reasoning operates strictly on structured findings rather than raw dataset rows. Run detectors first."
+              ? "Summarize likely root causes and affected columns from the current findings."
+              : "Run detectors first so AI reasoning has findings to inspect."
           }
           actionLabel={detectionsReady ? "Run AI reasoning" : undefined}
           onAction={detectionsReady ? () => runInterpretation.mutate() : undefined}
@@ -98,18 +98,18 @@ export default function AIReasoningTab({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium text-[var(--text-primary)]">
-                Advisory interpretation
+                Advisory summary
               </span>
               <Badge variant={isNoop ? "warning" : "accent"}>
-                Provider: {active.provider_name}
-                {isNoop ? " (offline placeholder)" : ` · ${active.model_name}`}
+                {active.provider_name}
+                {isNoop ? " (offline)" : ` · ${active.model_name}`}
               </Badge>
               <code className="rounded-[var(--radius-tag)] bg-[var(--bg-raised)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
                 {active.formula_version}
               </code>
             </div>
             <p className="text-[12px] text-[var(--text-secondary)]">
-              Read-only reasoning grounded strictly in {active.input_finding_ids.length} deterministic findings. Cannot execute transformations directly.
+              Read-only reasoning over {active.input_finding_ids.length} findings.
             </p>
           </div>
         </div>

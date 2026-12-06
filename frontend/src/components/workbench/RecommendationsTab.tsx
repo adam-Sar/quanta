@@ -73,11 +73,11 @@ function ValidationHistoryPanel({
   const canApply = isLatestVersion && isApplicableOp && hasPassingValidation;
 
   const disabledReason = !isLatestVersion
-    ? "Switch to the latest dataset version to apply changes."
+    ? "Switch to the latest version to apply changes."
     : !isApplicableOp
-      ? "Review recommendations are advisory only and cannot mutate rows."
+      ? "Review-only recommendation."
       : !hasPassingValidation
-        ? "Run Validate impact on the latest version before applying."
+        ? "Validate impact on the latest version before applying."
         : "";
 
   return (
@@ -85,11 +85,11 @@ function ValidationHistoryPanel({
       <CardHeader className="py-3.5">
         <div>
           <div className="text-[12px] text-[var(--text-muted)]">
-            Validation & apply workflow
+            Impact & apply
           </div>
           <CardTitle className="mt-0.5">{recommendation.title}</CardTitle>
         </div>
-        <Badge variant="neutral">{isApplicableOp ? "Dry-run first" : "Review only"}</Badge>
+        <Badge variant="neutral">{isApplicableOp ? "Preview first" : "Review only"}</Badge>
       </CardHeader>
 
       <CardContent className="space-y-4 text-[13px]">
@@ -154,7 +154,7 @@ function ValidationHistoryPanel({
               Confirm transformation
             </div>
             <p className="text-[12px] text-[var(--text-secondary)]">
-              This will materialize a new immutable dataset version without mutating the source file.
+              Creates a new dataset version without editing the original file.
             </p>
             <div className="flex items-center gap-2">
               <Button
@@ -260,7 +260,7 @@ function ValidationHistoryPanel({
           </div>
         ) : (
           <p className="border-t border-[var(--border-hairline)] pt-4 text-[12px] text-[var(--text-muted)]">
-            No validation preview executed for this recommendation yet.
+            Not validated yet.
           </p>
         )}
       </CardContent>
@@ -315,13 +315,13 @@ export default function RecommendationsTab({
           icon={ShieldCheck}
           title={
             detectionsReady
-              ? "No recommendations generated yet"
-              : "Findings required for recommendations"
+              ? "No recommendations yet"
+              : "Findings required"
           }
           description={
             detectionsReady
-              ? "Run Quanta's deterministic rule engine to generate prioritized remediation actions."
-              : "Run detectors first on the Findings tab before generating recommendations."
+              ? "Generate prioritized fixes from the current findings."
+              : "Run detectors on the Findings tab first."
           }
           actionLabel={detectionsReady ? "Generate recommendations" : undefined}
           onAction={detectionsReady ? () => runRecommendations.mutate() : undefined}
@@ -335,7 +335,7 @@ export default function RecommendationsTab({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="text-[13px] text-[var(--text-secondary)]">
-          Ordered by priority & severity. Validate impact before applying to create a new immutable version.
+          Ordered by priority. Validate impact before applying.
         </div>
         <Button
           variant="secondary"

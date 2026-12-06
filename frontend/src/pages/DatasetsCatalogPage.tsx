@@ -55,7 +55,7 @@ export default function DatasetsCatalogPage() {
             Datasets
           </h1>
           <p className="mt-1.5 text-[14px] text-[var(--text-secondary)]">
-            Ingest immutable CSV and Parquet tables, inspect deterministic profiles, and validate remediation previews.
+            Upload CSV or Parquet datasets to profile columns, detect quality issues, and apply fixes.
           </p>
         </div>
         <Button onClick={() => setUploadOpen(true)}>
@@ -74,7 +74,7 @@ export default function DatasetsCatalogPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by name, filename, or description"
+            placeholder="Search datasets"
             className="pl-9"
           />
         </div>
@@ -131,13 +131,13 @@ export default function DatasetsCatalogPage() {
           icon={Database}
           title={
             totalCount === 0
-              ? "No datasets ingested yet"
-              : "No datasets match your filters"
+              ? "No datasets yet"
+              : "No matching datasets"
           }
           description={
             totalCount === 0
-              ? "Upload a UTF-8 CSV or Apache Parquet file to create the first immutable version and run Quanta's deterministic profiling pipeline."
-              : "Clear or adjust your search query or format filter to see other datasets."
+              ? "Upload a CSV or Parquet file to get started."
+              : "Try another search term or format filter."
           }
           actionLabel={totalCount === 0 ? "Upload dataset" : "Clear filters"}
           onAction={

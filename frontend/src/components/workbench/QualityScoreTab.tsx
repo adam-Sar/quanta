@@ -107,13 +107,13 @@ export default function QualityScoreTab({
           icon={Gauge}
           title={
             detectionsReady
-              ? "Quality score not calculated yet"
-              : "Findings required before scoring"
+              ? "No quality score yet"
+              : "Findings required"
           }
           description={
             detectionsReady
-              ? "Aggregate persisted detection findings into an explainable 0–100 score, A–F grade, and dual-confidence breakdown."
-              : "Run detectors first on the Findings tab before computing a quality score."
+              ? "Compute a 0–100 score and A–F grade from the current findings."
+              : "Run detectors on the Findings tab first."
           }
           actionLabel={detectionsReady && isLatestVersion ? "Compute quality score" : undefined}
           onAction={detectionsReady && isLatestVersion ? () => runScore.mutate() : undefined}
@@ -179,7 +179,7 @@ export default function QualityScoreTab({
               {formatNumber(score.finding_count)}
             </div>
             <div className="mt-1.5 text-[12px] text-[var(--text-secondary)]">
-              Across {score.components.column_count} total cols
+              Across {score.components.column_count} columns
             </div>
           </div>
 
@@ -353,9 +353,9 @@ export default function QualityScoreTab({
       <Card className="overflow-hidden">
         <CardHeader className="py-3.5">
           <div>
-            <CardTitle>Dual-confidence penalty audit</CardTitle>
+            <CardTitle>Penalty breakdown</CardTitle>
             <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-              Separates statistical signal strength (detection confidence) from likelihood of a genuine data defect (data-error confidence).
+              Detection confidence measures signal strength; error confidence estimates defect likelihood.
             </p>
           </div>
           <Badge variant="neutral">

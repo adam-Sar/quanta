@@ -90,7 +90,7 @@ export default function VersionsDriftTab({ datasetId }: { datasetId: string }) {
         <CardHeader className="py-3.5">
           <div className="flex items-center gap-2">
             <GitCommitHorizontal className="h-4 w-4 text-[var(--text-muted)]" />
-            <CardTitle>Immutable versions & lineage</CardTitle>
+            <CardTitle>Versions & lineage</CardTitle>
           </div>
           <span className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">
             {versions.length} versions · {lineageQuery.data?.edges.length ?? 0} edges
@@ -145,12 +145,12 @@ export default function VersionsDriftTab({ datasetId }: { datasetId: string }) {
       {/* Version Drift Comparator */}
       <Card>
         <CardHeader className="py-3.5">
-          <CardTitle>Compare versions for schema & distribution drift</CardTitle>
+          <CardTitle>Compare versions</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {versions.length < 2 ? (
             <p className="text-[13px] text-[var(--text-muted)]">
-              Only one version exists for this dataset. At least two immutable versions are needed to compute schema, numeric, categorical PSI, and score drift.
+              Upload or create another version to compare schema and distribution changes.
             </p>
           ) : (
             <div className="flex flex-wrap items-center gap-3">

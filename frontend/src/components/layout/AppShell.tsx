@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
-  Activity,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -9,13 +8,10 @@ import {
   PlaySquare,
   Plus,
   Search,
-  Server,
   X,
 } from "lucide-react";
-import { useReadiness } from "@/api/hooks";
 import { QuantaLogo } from "@/components/brand/QuantaLogo";
 import { CommandPalette } from "@/components/common/CommandPalette";
-import { TelemetryDialogTrigger } from "@/components/common/TelemetryDialogTrigger";
 import { UploadDatasetModal } from "@/components/datasets/UploadDatasetModal";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -23,7 +19,6 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { label: "Datasets", to: "/datasets", icon: Database },
   { label: "Analysis jobs", to: "/jobs", icon: PlaySquare },
-  { label: "System & limits", to: "/system", icon: Server },
 ];
 
 export function AppShell({ children }: { children?: ReactNode }) {
@@ -31,10 +26,6 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const readiness = useReadiness();
-
-  const isReady = readiness.data?.status === "ready";
-  const isChecking = readiness.isLoading;
 
   const renderNavContent = (isCollapsed: boolean) => (
     <div className="flex h-full flex-col justify-between">
@@ -107,8 +98,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
         </nav>
       </div>
 
-      <div className="border-t border-[var(--border-hairline)] p-3 space-y-2">
-        {isCollapsed ? (
+      {isCollapsed && (
+        <div className="border-t border-[var(--border-hairline)] p-3">
           <button
             type="button"
             onClick={() => setCollapsed(false)}
@@ -117,31 +108,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
           >
             <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
           </button>
-        ) : (
-          <NavLink
-            to="/system"
-            className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-2 text-[12px] hover:bg-[var(--bg-raised)]"
-          >
-            <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
-              <span
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  isChecking
-                    ? "bg-[var(--q-slate-400)]"
-                    : isReady
-                      ? "bg-[var(--q-green-600)]"
-                      : "bg-[var(--q-red-600)]",
-                )}
-                aria-hidden="true"
-              />
-              <span>
-                {isChecking ? "Checking API" : isReady ? "API ready" : "API unreachable"}
-              </span>
-            </span>
-            <Activity className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.5} />
-          </NavLink>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 
@@ -204,10 +172,6 @@ export function AppShell({ children }: { children?: ReactNode }) {
                 Ctrl K
               </kbd>
             </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <TelemetryDialogTrigger />
           </div>
         </header>
 

@@ -121,7 +121,7 @@ export default function FindingsTab({
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-64">
+          <div className="relative w-full sm:w-64">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
               strokeWidth={1.5}
@@ -192,8 +192,8 @@ export default function FindingsTab({
             disabled={!profileReady || runDetections.isPending}
             title={
               !profileReady
-                ? "Run profiling first before executing detectors"
-                : "Run deterministic detectors on latest profile"
+                ? "Run profiling first"
+                : "Run detectors on latest profile"
             }
           >
             <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -220,13 +220,13 @@ export default function FindingsTab({
           icon={AlertTriangle}
           title={
             profileReady
-              ? "No detection findings recorded"
-              : "Profile required before detection"
+              ? "No findings"
+              : "Profile required"
           }
           description={
             profileReady
-              ? "Run Quanta's five deterministic detectors (missingness, duplicates, invalid values, outliers, cardinality) against the latest profile."
-              : "Detectors evaluate persisted column metrics. Run profiling on the Data & Profile tab first."
+              ? "Run detectors on the profile to find missing values, duplicates, invalid formats, outliers, and high cardinality."
+              : "Run profiling on the Data & Profile tab first."
           }
           actionLabel={profileReady && isLatestVersion ? "Run detectors" : undefined}
           onAction={profileReady && isLatestVersion ? () => runDetections.mutate() : undefined}

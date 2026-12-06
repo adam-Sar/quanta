@@ -12,7 +12,6 @@ import { AppShell } from "@/components/layout/AppShell";
 const DatasetsCatalogPage = lazy(() => import("@/pages/DatasetsCatalogPage"));
 const DatasetWorkbenchPage = lazy(() => import("@/pages/DatasetWorkbenchPage"));
 const JobsPage = lazy(() => import("@/pages/JobsPage"));
-const SystemOpsPage = lazy(() => import("@/pages/SystemOpsPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -60,14 +59,6 @@ export default function App() {
                 element={
                   <Suspense fallback={<PageLoader />}>
                     <JobsPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="/system"
-                element={
-                  <Suspense fallback={<PageLoader />}>
-                    <SystemOpsPage />
                   </Suspense>
                 }
               />

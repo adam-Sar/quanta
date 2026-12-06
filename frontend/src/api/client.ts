@@ -3,37 +3,6 @@ import type { ApiErrorEnvelope, DatasetResponse } from "./types";
 export const API_BASE_URL =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") || "/api";
 
-export interface ClientRequestTelemetry {
-  requestId: string;
-  method: string;
-  path: string;
-  status: number;
-  durationMs: number;
-  timestamp: string;
-  errorCode?: string;
-}
-
-const MAX_TELEMETRY_ITEMS = 40;
-const telemetryBuffer: ClientRequestTelemetry[] = [];
-const telemetryListeners = new Set<() => void>();
-
-function recordTelemetry(entry: ClientRequestTelemetry) {
-  telemetryBuffer.unshift(entry);
-  if (telemetryBuffer.length > MAX_TELEMETRY_ITEMS) {
-    telemetryBuffer.length = MAX_TELEMETRY_ITEMS;
-  }
-  telemetryListeners.forEach((listener) => listener());
-}
-
-export function getRecentRequestTelemetry(): ClientRequestTelemetry[] {
-  return [...telemetryBuffer];
-}
-
-export function subscribeRequestTelemetry(listener: () => void): () => void {
-  telemetryListeners.add(listener);
-  return () => telemetryListeners.delete(listener);
-}
-
 export function generateRequestId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return `ui-${crypto.randomUUID().slice(0, 16)}`;
@@ -104,30 +73,18 @@ export async function requestJson<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const clientRequestId = generateRequestId();
-  const method = (init.method || "GET").toUpperCase();
   const headers = new Headers(init.headers);
   headers.set("X-Request-ID", clientRequestId);
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
-  const startedAt = performance.now();
   const url = `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 
   let response: Response;
   try {
     response = await fetch(url, { ...init, headers });
   } catch {
-    const durationMs = Math.round(performance.now() - startedAt);
-    recordTelemetry({
-      requestId: clientRequestId,
-      method,
-      path,
-      status: 0,
-      durationMs,
-      timestamp: new Date().toISOString(),
-      errorCode: "network_error",
-    });
     throw new QuantaApiError({
       status: 0,
       code: "network_error",
@@ -136,32 +93,12 @@ export async function requestJson<T>(
     });
   }
 
-  const durationMs = Math.round(performance.now() - startedAt);
   const resolvedRequestId = response.headers.get("X-Request-ID") || clientRequestId;
 
   if (!response.ok) {
     const rawText = await response.text().catch(() => "");
-    const apiError = parseErrorEnvelope(rawText, response.status, resolvedRequestId);
-    recordTelemetry({
-      requestId: apiError.requestId,
-      method,
-      path,
-      status: response.status,
-      durationMs,
-      timestamp: new Date().toISOString(),
-      errorCode: apiError.code,
-    });
-    throw apiError;
+    throw parseErrorEnvelope(rawText, response.status, resolvedRequestId);
   }
-
-  recordTelemetry({
-    requestId: resolvedRequestId,
-    method,
-    path,
-    status: response.status,
-    durationMs,
-    timestamp: new Date().toISOString(),
-  });
 
   return (await response.json()) as T;
 }
@@ -180,9 +117,7 @@ export function uploadDataset({
   onProgress,
 }: UploadDatasetParams): Promise<DatasetResponse> {
   const clientRequestId = generateRequestId();
-  const startedAt = performance.now();
-  const path = "/datasets";
-  const url = `${API_BASE_URL}${path}`;
+  const url = `${API_BASE_URL}/datasets`;
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -196,19 +131,10 @@ export function uploadDataset({
     };
 
     xhr.onload = () => {
-      const durationMs = Math.round(performance.now() - startedAt);
       const resolvedRequestId =
         xhr.getResponseHeader("X-Request-ID") || clientRequestId;
 
       if (xhr.status >= 200 && xhr.status < 300) {
-        recordTelemetry({
-          requestId: resolvedRequestId,
-          method: "POST",
-          path,
-          status: xhr.status,
-          durationMs,
-          timestamp: new Date().toISOString(),
-        });
         try {
           resolve(JSON.parse(xhr.responseText) as DatasetResponse);
         } catch {
@@ -216,7 +142,7 @@ export function uploadDataset({
             new QuantaApiError({
               status: xhr.status,
               code: "invalid_response",
-              message: "Received malformed JSON from dataset ingestion endpoint.",
+              message: "Received malformed JSON from dataset endpoint.",
               requestId: resolvedRequestId,
             }),
           );
@@ -224,34 +150,10 @@ export function uploadDataset({
         return;
       }
 
-      const apiError = parseErrorEnvelope(
-        xhr.responseText,
-        xhr.status,
-        resolvedRequestId,
-      );
-      recordTelemetry({
-        requestId: apiError.requestId,
-        method: "POST",
-        path,
-        status: xhr.status,
-        durationMs,
-        timestamp: new Date().toISOString(),
-        errorCode: apiError.code,
-      });
-      reject(apiError);
+      reject(parseErrorEnvelope(xhr.responseText, xhr.status, resolvedRequestId));
     };
 
     xhr.onerror = () => {
-      const durationMs = Math.round(performance.now() - startedAt);
-      recordTelemetry({
-        requestId: clientRequestId,
-        method: "POST",
-        path,
-        status: 0,
-        durationMs,
-        timestamp: new Date().toISOString(),
-        errorCode: "network_error",
-      });
       reject(
         new QuantaApiError({
           status: 0,

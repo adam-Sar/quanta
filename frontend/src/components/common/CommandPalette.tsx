@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Database, PlaySquare, Search, Server } from "lucide-react";
+import { Database, PlaySquare, Plus, Search } from "lucide-react";
 import { useDatasets } from "@/api/hooks";
 import { FormatBadge } from "@/components/common/DomainBadges";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -64,7 +64,7 @@ export function CommandPalette({
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search datasets or jump to a section"
+            placeholder="Search datasets"
             className="h-7 border-0 px-0 shadow-none focus-visible:outline-none"
           />
         </div>
@@ -75,9 +75,8 @@ export function CommandPalette({
             </div>
             <div className="space-y-0.5">
               {[
-                { label: "Datasets catalog", icon: Database, to: "/datasets" },
+                { label: "Datasets", icon: Database, to: "/datasets" },
                 { label: "Analysis jobs", icon: PlaySquare, to: "/jobs" },
-                { label: "System & limits", icon: Server, to: "/system" },
               ].map((item) => (
                 <button
                   key={item.to}
@@ -100,7 +99,8 @@ export function CommandPalette({
                 }}
                 className="flex w-full items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 py-2 text-left text-[13px] text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] cursor-pointer"
               >
-                <span>Upload new CSV or Parquet dataset</span>
+                <Plus className="h-4 w-4" strokeWidth={1.5} />
+                <span>Upload dataset</span>
               </button>
             </div>
           </div>

@@ -7,7 +7,6 @@ import {
   Copy,
   GitCompare,
   Play,
-  Sparkles,
 } from "lucide-react";
 import {
   isNotReadyConflict,
@@ -115,21 +114,21 @@ export default function DatasetWorkbenchPage() {
     setPipelineError(null);
     setPipelineNotice(null);
     try {
-      setPipelineStep("1/5 Profiling columns");
+      setPipelineStep("Profiling...");
       await mutations.runProfile.mutateAsync();
-      setPipelineStep("2/5 Running anomaly detectors");
+      setPipelineStep("Detecting...");
       const detectionRun = await mutations.runDetections.mutateAsync();
       if (detectionRun.finding_count === 0) {
         setPipelineNotice(
-          "Profile and detection completed with 0 findings. Scoring, AI reasoning, and recommendations require at least one finding.",
+          "No findings detected. Score, AI reasoning, and recommendations only run when findings exist.",
         );
         return;
       }
-      setPipelineStep("3/5 Computing quality score");
+      setPipelineStep("Scoring...");
       await mutations.runScore.mutateAsync();
-      setPipelineStep("4/5 Generating AI reasoning");
+      setPipelineStep("Interpreting...");
       await mutations.runInterpretation.mutateAsync();
-      setPipelineStep("5/5 Building recommendations");
+      setPipelineStep("Recommending...");
       await mutations.runRecommendations.mutateAsync();
     } catch (err) {
       setPipelineError(err);
@@ -258,7 +257,7 @@ export default function DatasetWorkbenchPage() {
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {versions.length > 0 && (
-              <div className="w-36">
+              <div className="w-40">
                 <Select value={activeVersionId} onValueChange={setSelectedVersionId}>
                   <SelectTrigger aria-label="Select dataset version">
                     <SelectValue />
@@ -281,7 +280,7 @@ export default function DatasetWorkbenchPage() {
               disabled={versions.length < 2}
               title={
                 versions.length < 2
-                  ? "At least two versions are needed to compare drift"
+                  ? "Requires at least two versions"
                   : "Compare versions"
               }
             >
@@ -292,21 +291,22 @@ export default function DatasetWorkbenchPage() {
             <Button
               onClick={() => void runFullPipeline()}
               disabled={Boolean(pipelineStep) || !isLatestVersion}
+              className="min-w-[144px]"
               title={
                 !isLatestVersion
-                  ? "Switch to latest version to run analysis pipeline"
-                  : "Run Profile, Detect, Score, Interpret, and Recommend"
+                  ? "Switch to latest version to run analysis"
+                  : "Run full analysis"
               }
             >
               <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>{pipelineStep ?? "Run analysis pipeline"}</span>
+              <span>{pipelineStep ?? "Run analysis"}</span>
             </Button>
           </div>
         </div>
 
-        {/* Pipeline readiness strip */}
+        {/* Pipeline stages strip */}
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3.5 text-[12px]">
-          <span className="mr-1 text-[var(--text-muted)]">Pipeline state:</span>
+          <span className="mr-1 text-[var(--text-muted)]">Stages:</span>
           {[
             { label: "Profiled", ready: profileReady, tab: "profile" as const },
             { label: "Detected", ready: detectionsReady, tab: "findings" as const },
@@ -388,9 +388,6 @@ export default function DatasetWorkbenchPage() {
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
               )}
             >
-              {tab.id === "ai" && (
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              )}
               <span>{tab.label}</span>
               {count !== null && (
                 <span

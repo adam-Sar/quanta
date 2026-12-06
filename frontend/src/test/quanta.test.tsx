@@ -10,7 +10,6 @@ import FindingsTab from "@/components/workbench/FindingsTab";
 import ProfileTab from "@/components/workbench/ProfileTab";
 import QualityScoreTab from "@/components/workbench/QualityScoreTab";
 import RecommendationsTab from "@/components/workbench/RecommendationsTab";
-import SystemOpsPage from "@/pages/SystemOpsPage";
 
 function renderWithQuery(ui: React.ReactNode) {
   const qc = new QueryClient({
@@ -453,82 +452,5 @@ describe("RecommendationsTab preview-only guardrail", () => {
     await waitFor(() => {
       expect(screen.getByText("Created v2")).toBeInTheDocument();
     });
-  });
-});
-
-describe("SystemOpsPage metrics contract", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("renders summary latency and reversed recent observations from GET /metrics", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.endsWith("/health/ready")) {
-        return new Response(
-          JSON.stringify({
-            status: "ready",
-            checks: { database: "up" },
-            timestamp: "2026-07-30T12:00:00Z",
-          }),
-          { status: 200 },
-        );
-      }
-      if (url.endsWith("/limits")) {
-        return new Response(
-          JSON.stringify({
-            rate_limit_capacity: 120,
-            rate_limit_window_seconds: 60,
-            max_request_bytes: 1048576,
-            max_upload_size_bytes: 262144000,
-            request_budget_ms: 15000,
-            metrics_buffer_capacity: 256,
-          }),
-          { status: 200 },
-        );
-      }
-      return new Response(
-        JSON.stringify({
-          capacity: 256,
-          size: 2,
-          summary: {
-            total_requests: 14,
-            average_ms: 12.345,
-            min_ms: 1.2,
-            max_ms: 48.9,
-            by_status: { 200: 14 },
-            by_path: { "/datasets": 10 },
-          },
-          recent: [
-            {
-              method: "GET",
-              path: "/datasets",
-              status_code: 200,
-              duration_ms: 10.5,
-              observed_at: 100,
-              request_id: "ui-1",
-            },
-            {
-              method: "POST",
-              path: "/datasets/1/profile",
-              status_code: 201,
-              duration_ms: 48.9,
-              observed_at: 101,
-              request_id: "ui-2",
-            },
-          ],
-        }),
-        { status: 200 },
-      );
-    });
-
-    renderWithQuery(<SystemOpsPage />);
-
-    await waitFor(() => {
-      expect(screen.getByText("14")).toBeInTheDocument();
-    });
-    expect(screen.getByText("12 ms")).toBeInTheDocument();
-    expect(screen.getByText("Max 49 ms")).toBeInTheDocument();
-    expect(screen.getByText("/datasets/1/profile")).toBeInTheDocument();
   });
 });

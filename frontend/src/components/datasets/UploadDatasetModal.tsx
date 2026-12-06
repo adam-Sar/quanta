@@ -139,7 +139,7 @@ export function UploadDatasetModal({ open, onOpenChange }: UploadDatasetModalPro
         <DialogHeader>
           <DialogTitle>Upload dataset</DialogTitle>
           <DialogDescription>
-            Ingest an immutable CSV or Parquet file (max {formatBytes(maxUploadBytes)}).
+            Upload a CSV or Parquet file up to {formatBytes(maxUploadBytes)}.
           </DialogDescription>
         </DialogHeader>
 
@@ -192,7 +192,7 @@ export function UploadDatasetModal({ open, onOpenChange }: UploadDatasetModalPro
                   Drop a CSV or Parquet file here, or browse
                 </div>
                 <div className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                  UTF-8 CSV or Apache Parquet up to {formatBytes(maxUploadBytes)}
+                  CSV or Parquet, max {formatBytes(maxUploadBytes)}
                 </div>
               </>
             )}
@@ -227,11 +227,11 @@ export function UploadDatasetModal({ open, onOpenChange }: UploadDatasetModalPro
               id="dataset-description-input"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Daily customer table ingested from billing warehouse"
+              placeholder="Optional notes about this dataset"
               maxLength={2000}
               rows={2}
               disabled={isSubmitting}
-              className="w-full rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-50"
+              className="w-full resize-none rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-50"
             />
           </div>
 
@@ -239,7 +239,7 @@ export function UploadDatasetModal({ open, onOpenChange }: UploadDatasetModalPro
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
                 <span>
-                  {progress < 100 ? "Uploading bytes" : "Validating and extracting metadata"}
+                  {progress < 100 ? "Uploading" : "Processing file"}
                 </span>
                 <span className="font-mono tabular-nums">{progress}%</span>
               </div>
@@ -259,7 +259,7 @@ export function UploadDatasetModal({ open, onOpenChange }: UploadDatasetModalPro
           )}
 
           {Boolean(uploadError) && (
-            <ErrorBanner error={uploadError} title="Dataset ingestion failed" />
+            <ErrorBanner error={uploadError} title="Upload failed" />
           )}
 
           <div className="flex items-center justify-end gap-2 pt-2">
@@ -272,7 +272,7 @@ export function UploadDatasetModal({ open, onOpenChange }: UploadDatasetModalPro
               Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting || !file}>
-              {isSubmitting ? "Ingesting..." : "Ingest dataset"}
+              {isSubmitting ? "Uploading..." : "Upload dataset"}
             </Button>
           </div>
         </form>

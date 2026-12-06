@@ -10,7 +10,6 @@ import type {
   DatasetVersionListResponse,
   DetectionRunResponse,
   FindingListResponse,
-  HealthResponse,
   HistoryComparisonListResponse,
   HistoryComparisonRequest,
   HistoryComparisonResponse,
@@ -19,10 +18,8 @@ import type {
   JobResponse,
   LimitsPayload,
   LineageResponse,
-  MetricsPayload,
   QualityScoreListResponse,
   QualityScoreResponse,
-  ReadinessResponse,
   RecommendationListResponse,
   RecommendationResponse,
   ValidationListResponse,
@@ -38,10 +35,7 @@ function withPage(path: string, page = 1, pageSize = 50): string {
 }
 
 export const opsApi = {
-  getHealth: () => requestJson<HealthResponse>("/health"),
-  getReadiness: () => requestJson<ReadinessResponse>("/health/ready"),
   getLimits: () => requestJson<LimitsPayload>("/limits"),
-  getMetrics: () => requestJson<MetricsPayload>("/metrics"),
 };
 
 export const datasetsApi = {
