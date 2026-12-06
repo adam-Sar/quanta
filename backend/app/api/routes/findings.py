@@ -117,6 +117,7 @@ def list_dataset_detections(
     session: Annotated[Session, Depends(get_db)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=_DEFAULT_PAGE_SIZE, ge=1, le=_MAX_PAGE_SIZE),
+    version_id: Annotated[UUID | None, Query()] = None,
 ) -> FindingListResponse:
     """Return a paginated list of finding rows for a dataset."""
 
@@ -126,6 +127,7 @@ def list_dataset_detections(
         dataset_id,
         offset=(page - 1) * page_size,
         limit=page_size,
+        version_id=version_id,
     )
     return FindingListResponse(
         items=[_to_finding_response(row) for row in items],

@@ -74,10 +74,13 @@ class DetectionService:
         *,
         offset: int,
         limit: int,
+        version_id: UUID | None = None,
     ) -> tuple[list[Finding], int]:
         if not self._dataset_exists(dataset_id):
             raise DatasetNotFoundError(dataset_id)
-        items, total = self.repository.list_for_dataset(dataset_id, offset=offset, limit=limit)
+        items, total = self.repository.list_for_dataset(
+            dataset_id, offset=offset, limit=limit, version_id=version_id
+        )
         return list(items), total
 
     # ------------------------------------------------------------------
@@ -98,39 +101,104 @@ class DetectionService:
             domain_profile,
             missingness_threshold=self.settings.profile_null_threshold,
         )
-        rows = [
-            Finding(
-                dataset_id=profile.dataset_id,
-                dataset_version_id=profile.dataset_version_id,
-                profile_id=profile.id,
-                kind=finding.kind,
-                severity=finding.severity,
-                column_name=finding.column_name,
-                metric=finding.metric,
-                value=finding.value,
-                threshold=finding.threshold,
-                description=finding.description,
-                details=finding.details,
-            )
-            for finding in findings
-        ]
-        try:
-            self.repository.add_many(rows)
-            self.session.commit()
-        except Exception:
-            self.session.rollback()
-            raise
-        for row in rows:
-            self.session.refresh(row)
+        existing_rows = self.repository.list_for_profile(profile.id)
+
+        existing_counts: dict[tuple[str, str | None, str], int] = {}
+        existing_by_key: dict[tuple[str, str | None, str, int], Finding] = {}
+        # Deterministic oldest-first indexing ensures stable matching on re-runs.
+        for row in reversed(existing_rows):
+            kind_val = row.kind.value if hasattr(row.kind, "value") else str(row.kind)
+            base_key = (kind_val, row.column_name, row.metric)
+            occ = existing_counts.get(base_key, 0)
+            existing_counts[base_key] = occ + 1
+            existing_by_key[(kind_val, row.column_name, row.metric, occ)] = row
+
+        desired_counts: dict[tuple[str, str | None, str], int] = {}
+        desired_by_key: dict[tuple[str, str | None, str, int], DomainFinding] = {}
+        for finding in findings:
+            kind_val = finding.kind.value if hasattr(finding.kind, "value") else str(finding.kind)
+            base_key = (kind_val, finding.column_name, finding.metric)
+            occ = desired_counts.get(base_key, 0)
+            desired_counts[base_key] = occ + 1
+            desired_by_key[(kind_val, finding.column_name, finding.metric, occ)] = finding
+
+        resulting_rows: list[Finding] = []
+        dirty_rows: list[Finding] = []
+        changed = False
+
+        for key, finding in desired_by_key.items():
+            existing = existing_by_key.pop(key, None)
+            if existing is not None:
+                if _finding_differs(existing, finding):
+                    existing.severity = finding.severity
+                    existing.value = finding.value
+                    existing.threshold = finding.threshold
+                    existing.description = finding.description
+                    existing.details = dict(finding.details)
+                    dirty_rows.append(existing)
+                    changed = True
+                resulting_rows.append(existing)
+            else:
+                new_row = Finding(
+                    dataset_id=profile.dataset_id,
+                    dataset_version_id=profile.dataset_version_id,
+                    profile_id=profile.id,
+                    kind=finding.kind,
+                    severity=finding.severity,
+                    column_name=finding.column_name,
+                    metric=finding.metric,
+                    value=finding.value,
+                    threshold=finding.threshold,
+                    description=finding.description,
+                    details=dict(finding.details),
+                )
+                self.repository.add(new_row)
+                dirty_rows.append(new_row)
+                resulting_rows.append(new_row)
+                changed = True
+
+        for stale_row in existing_by_key.values():
+            self.repository.delete(stale_row)
+            changed = True
+
+        if changed:
+            try:
+                self.session.commit()
+            except Exception:
+                self.session.rollback()
+                raise
+            for row in dirty_rows:
+                self.session.refresh(row)
+
         logger.info(
             "detection_run_completed",
             extra={
                 "dataset_id": str(profile.dataset_id),
                 "profile_id": str(profile.id),
-                "finding_count": len(rows),
+                "finding_count": len(resulting_rows),
             },
         )
-        return rows
+        return resulting_rows
+
+
+def _finding_differs(existing: Finding, candidate: DomainFinding) -> bool:
+    existing_sev = (
+        existing.severity.value
+        if hasattr(existing.severity, "value")
+        else str(existing.severity)
+    )
+    candidate_sev = (
+        candidate.severity.value
+        if hasattr(candidate.severity, "value")
+        else str(candidate.severity)
+    )
+    return (
+        existing_sev != candidate_sev
+        or float(existing.value) != float(candidate.value)
+        or float(existing.threshold) != float(candidate.threshold)
+        or existing.description != candidate.description
+        or dict(existing.details or {}) != dict(candidate.details or {})
+    )
 
 
 def to_persisted_finding(row: Finding) -> PersistedFinding:
