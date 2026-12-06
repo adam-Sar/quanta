@@ -27,6 +27,10 @@ services:
       LOG_FORMAT: json
       DATABASE_URL: postgresql+psycopg://quanta:quanta@localhost:5432/quanta
       STORAGE_PATH: /app/var/storage
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
     command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     depends_on:
       postgres:
