@@ -16,10 +16,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.models.dataset import Dataset, DatasetColumn, DatasetVersion
+from app.db.models.profile import DatasetProfile
+from app.db.models.recommendation import Recommendation
 from app.db.models.validation import Validation
+from app.db.repositories.findings import FindingRepository
+from app.db.repositories.profiles import ProfileRepository
 from app.db.repositories.recommendations import RecommendationRepository
+from app.detection.service import DetectionService
 from app.ingestion.readers.registry import MetadataReaderRegistry
 from app.ingestion.types import DatasetFormat, DatasetVersionStatus, StagedUpload
+from app.profiling.metrics import DatasetProfiler
+from app.profiling.service import ProfilingService
 from app.recommendations.exceptions import (
     InvalidRecommendationStateError,
     RecommendationNotFoundError,
@@ -340,6 +347,13 @@ class RecommendationApplyService:
                 self.storage.discard_stage(staged)
             raise
 
+        self._refresh_version_state(
+            dataset_id=dataset_id,
+            previous_version_id=latest_version.id,
+            new_version=new_version,
+            applied_recommendation_id=recommendation.id,
+        )
+
         logger.info(
             "recommendation_applied",
             extra={
@@ -360,6 +374,90 @@ class RecommendationApplyService:
             operation_kind=op_kind.value,
             version=new_version,
         )
+
+    def _refresh_version_state(
+        self,
+        *,
+        dataset_id: UUID,
+        previous_version_id: UUID,
+        new_version: DatasetVersion,
+        applied_recommendation_id: UUID,
+    ) -> None:
+        """Profile/detect the new version and carry unapplied recommendations forward."""
+
+        profile_repo = ProfileRepository(self.session)
+        profiler = DatasetProfiler(
+            sample_size=self.settings.profile_default_sample_rows,
+            csv_infer_length=self.settings.csv_infer_schema_length,
+            top_values_limit=self.settings.profile_top_values_limit,
+        )
+        new_profile = ProfilingService(
+            session=self.session,
+            repository=profile_repo,
+            storage=self.storage,
+            profiler=profiler,
+            settings=self.settings,
+        ).profile_dataset(dataset_id, new_version)
+
+        new_findings = DetectionService(
+            session=self.session,
+            repository=FindingRepository(self.session),
+            profile_repository=profile_repo,
+            settings=self.settings,
+        ).detect_profile(new_profile.id)
+
+        prev_profile_ids = select(DatasetProfile.id).where(
+            DatasetProfile.dataset_version_id == previous_version_id
+        )
+        siblings = list(
+            self.session.scalars(
+                select(Recommendation).where(
+                    Recommendation.profile_id.in_(prev_profile_ids),
+                    Recommendation.id != applied_recommendation_id,
+                )
+            ).all()
+        )
+        if not siblings:
+            return
+
+        surviving_cols = {c.name for c in new_version.columns}
+        finding_ids_by_col: dict[str | None, list[str]] = {}
+        for f in new_findings:
+            finding_ids_by_col.setdefault(f.column_name, []).append(str(f.id))
+
+        for src in siblings:
+            params = dict(src.operation_params or {})
+            targets = [c for c in (src.affected_columns or []) if c != "<dataset>"]
+            if isinstance(params.get("column"), str):
+                targets.append(params["column"])
+            if any(col not in surviving_cols for col in targets):
+                continue
+
+            mapped_findings: list[str] = []
+            for col in targets:
+                mapped_findings.extend(finding_ids_by_col.get(col, []))
+            if not targets:
+                mapped_findings.extend(finding_ids_by_col.get(None, []))
+
+            carried = Recommendation(
+                dataset_id=dataset_id,
+                profile_id=new_profile.id,
+                kind=src.kind,
+                severity=src.severity,
+                title=src.title,
+                rationale=src.rationale,
+                affected_columns=list(src.affected_columns or []),
+                supporting_finding_ids=list(dict.fromkeys(mapped_findings)),
+                confidence=src.confidence,
+                priority=src.priority,
+                operation_kind=src.operation_kind,
+                operation_params=params,
+                preview_only=bool(src.preview_only),
+                formula_version=src.formula_version,
+                components=dict(src.components or {}),
+            )
+            self.session.add(carried)
+        self.session.commit()
 
     def _latest_version(self, dataset_id: UUID) -> DatasetVersion | None:
         return self.session.scalar(

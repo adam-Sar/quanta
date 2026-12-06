@@ -100,8 +100,6 @@ function ValidationHistoryPanel({
   isValidating,
   onApply,
   isApplying,
-  applyResult,
-  onOpenVersions,
   onDiscuss,
   onSwitchToLatest,
 }: {
@@ -114,8 +112,6 @@ function ValidationHistoryPanel({
   isValidating: boolean;
   onApply: () => void;
   isApplying: boolean;
-  applyResult?: ApplyRecommendationResponse;
-  onOpenVersions?: () => void;
   onDiscuss?: (recommendation: RecommendationResponse) => void;
   onSwitchToLatest?: () => void;
 }) {
@@ -272,29 +268,6 @@ function ValidationHistoryPanel({
                 Cancel
               </Button>
             </div>
-          </div>
-        )}
-
-        {applyResult && applyResult.recommendation_id === recommendation.recommendation_id && (
-          <div className="rounded-[var(--radius-control)] border border-[#bbf7d0] bg-[var(--status-success-bg)] p-3 space-y-2 text-[12px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-medium text-[var(--status-success)]">
-                Created v{applyResult.version.version_number}
-              </span>
-              <span className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
-                {formatNumber(applyResult.version.row_count)} rows ·{" "}
-                {applyResult.version.column_count} cols
-              </span>
-            </div>
-            {onOpenVersions && (
-              <button
-                type="button"
-                onClick={onOpenVersions}
-                className="font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
-              >
-                Compare versions & drift
-              </button>
-            )}
           </div>
         )}
 
@@ -456,9 +429,33 @@ export default function RecommendationsTab({
     );
   }
 
+  const applyBanner = applyRecommendation.data ? (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[#bbf7d0] bg-[var(--status-success-bg)] px-4 py-2.5 text-[12px]">
+      <div className="flex items-center gap-3">
+        <span className="font-medium text-[var(--status-success)]">
+          Created v{applyRecommendation.data.version.version_number}
+        </span>
+        <span className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+          {formatNumber(applyRecommendation.data.version.row_count)} rows ·{" "}
+          {applyRecommendation.data.version.column_count} cols
+        </span>
+      </div>
+      {onOpenVersions && (
+        <button
+          type="button"
+          onClick={onOpenVersions}
+          className="font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+        >
+          Compare versions & drift
+        </button>
+      )}
+    </div>
+  ) : null;
+
   if (items.length === 0) {
     return (
       <div className="space-y-4">
+        {applyBanner}
         {runRecommendations.isError && (
           <ErrorBanner
             error={runRecommendations.error}
@@ -504,6 +501,7 @@ export default function RecommendationsTab({
         </Button>
       </div>
 
+      {applyBanner}
       {runRecommendations.isError && (
         <ErrorBanner
           error={runRecommendations.error}
@@ -613,8 +611,6 @@ export default function RecommendationsTab({
                 )
               }
               isApplying={applyRecommendation.isPending}
-              applyResult={applyRecommendation.data}
-              onOpenVersions={onOpenVersions}
               onDiscuss={onDiscussRecommendation}
               onSwitchToLatest={onSwitchToLatest}
             />

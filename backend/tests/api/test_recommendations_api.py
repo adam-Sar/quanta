@@ -316,3 +316,50 @@ def test_apply_recommendation_requires_validation_and_creates_new_version(
     # Subsequent version comparison works organically between v1 and v2.
     versions = client.get(f"/datasets/{dataset_id}/versions").json()["items"]
     assert [v["version_number"] for v in versions] == [2, 1]
+
+
+def test_apply_keeps_remaining_recommendations_and_removes_applied(
+    application: FastAPI,
+    client: TestClient,
+    recommendations_environment: None,
+) -> None:
+    csv_data = (
+        "id,sparse,dup_col\n"
+        "1,,a\n"
+        "1,,a\n"
+        "2,,b\n"
+        "3,,c\n"
+        "4,,d\n"
+        "5,,e\n"
+        "6,ok,f\n"
+    )
+    dataset_id = _create_dataset(client, name="multi_fix", csv=csv_data)
+    assert client.post(f"/datasets/{dataset_id}/profile").status_code == 201
+    assert client.post(f"/datasets/{dataset_id}/detections").status_code == 201
+    recs = client.post(f"/datasets/{dataset_id}/recommendations").json()
+    assert len(recs) >= 2
+
+    dup_rec = next(r for r in recs if r["operation"]["kind"] == "drop_duplicates")
+    assert (
+        client.post(
+            f"/datasets/{dataset_id}/recommendations/{dup_rec['recommendation_id']}/validate"
+        ).status_code
+        == 201
+    )
+    apply_body = client.post(
+        f"/datasets/{dataset_id}/recommendations/{dup_rec['recommendation_id']}/apply"
+    ).json()
+    v2_id = apply_body["version"]["id"]
+
+    v2_recs = client.get(f"/datasets/{dataset_id}/recommendations?version_id={v2_id}").json()[
+        "items"
+    ]
+    assert len(v2_recs) == len(recs) - 1
+    assert all(r["operation"]["kind"] != "drop_duplicates" for r in v2_recs)
+    # New version is already profiled, so remaining recommendations can be validated cleanly.
+    assert (
+        client.post(
+            f"/datasets/{dataset_id}/recommendations/{v2_recs[0]['recommendation_id']}/validate"
+        ).status_code
+        == 201
+    )
