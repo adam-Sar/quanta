@@ -61,8 +61,15 @@ commit-msg-primitives.txt
 # Design mockups / references (live at repo root, not part of the app)
 frotnend.png
 frontend.png
+csv.png
 *.mockup.png
 mockup*.png
+
+# Local agent skills / tooling
+.agents/
+
+# Frontend test coverage
+frontend/coverage/
 
 # Backend test fixtures (test data, not source)
 backend/tests/fixtures/
