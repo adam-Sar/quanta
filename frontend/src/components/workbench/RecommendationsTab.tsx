@@ -25,12 +25,17 @@ import { cn, formatNumber, formatPercent, formatTimestamp } from "@/lib/utils";
 
 interface RecommendationsTabProps {
   datasetId: string;
+  activeVersionId?: string;
+  activeProfileId?: string;
   latestVersionId?: string;
+  latestVersionNumber?: number;
   isLatestVersion?: boolean;
   detectionsReady: boolean;
   onInspectFinding: (findingId: string) => void;
   onOpenVersions?: () => void;
   onDiscussRecommendation?: (recommendation: RecommendationResponse) => void;
+  onSwitchToLatest?: () => void;
+  onApplied?: (res: ApplyRecommendationResponse) => void;
 }
 
 const OPERATION_LABELS: Record<string, string> = {
@@ -88,6 +93,7 @@ function formatParamValue(value: unknown): string {
 function ValidationHistoryPanel({
   datasetId,
   latestVersionId,
+  latestVersionNumber,
   isLatestVersion,
   recommendation,
   onValidate,
@@ -97,9 +103,11 @@ function ValidationHistoryPanel({
   applyResult,
   onOpenVersions,
   onDiscuss,
+  onSwitchToLatest,
 }: {
   datasetId: string;
   latestVersionId?: string;
+  latestVersionNumber?: number;
   isLatestVersion: boolean;
   recommendation: RecommendationResponse;
   onValidate: () => void;
@@ -109,6 +117,7 @@ function ValidationHistoryPanel({
   applyResult?: ApplyRecommendationResponse;
   onOpenVersions?: () => void;
   onDiscuss?: (recommendation: RecommendationResponse) => void;
+  onSwitchToLatest?: () => void;
 }) {
   const [confirmingApply, setConfirmingApply] = useState(false);
   const validationsQuery = useRecommendationValidations(
@@ -120,10 +129,15 @@ function ValidationHistoryPanel({
 
   const opKind = recommendation.operation?.kind;
   const isApplicableOp = Boolean(opKind && opKind !== "review");
+  const isStaleVersionValidation = Boolean(
+    latestValidation &&
+      latestVersionId &&
+      latestValidation.dataset_version_id !== latestVersionId,
+  );
   const hasPassingValidation = Boolean(
     latestValidation &&
       (latestValidation.status === "valid" || latestValidation.status === "warning") &&
-      (!latestVersionId || latestValidation.dataset_version_id === latestVersionId),
+      !isStaleVersionValidation,
   );
   const canApply = isLatestVersion && isApplicableOp && hasPassingValidation;
 
@@ -174,6 +188,21 @@ function ValidationHistoryPanel({
                   </div>
                 ))}
               </div>
+            )}
+          </div>
+        )}
+
+        {!isLatestVersion && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[#fde68a] bg-[var(--status-warning-bg)] px-3 py-2 text-[12px] text-[var(--text-primary)]">
+            <span>
+              Viewing an older version (read-only). Switch to{" "}
+              {latestVersionNumber ? `v${latestVersionNumber}` : "the latest version"} to
+              validate and apply.
+            </span>
+            {onSwitchToLatest && (
+              <Button size="sm" variant="secondary" onClick={onSwitchToLatest}>
+                Switch to latest
+              </Button>
             )}
           </div>
         )}
@@ -286,6 +315,14 @@ function ValidationHistoryPanel({
               {latestValidation.impact.summary || latestValidation.rationale}
             </div>
 
+            {isStaleVersionValidation && (
+              <div className="rounded-[var(--radius-control)] border border-[#fde68a] bg-[var(--status-warning-bg)] px-3 py-2 text-[12px] text-[var(--text-primary)]">
+                This preview ran on an earlier dataset version. Click{" "}
+                <strong>Validate impact</strong> to preview on the latest version before
+                applying.
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
               <div>
                 <div className="text-[11px] text-[var(--text-muted)]">
@@ -376,19 +413,29 @@ function ValidationHistoryPanel({
 
 export default function RecommendationsTab({
   datasetId,
+  activeVersionId,
+  activeProfileId,
   latestVersionId,
+  latestVersionNumber,
   isLatestVersion = true,
   detectionsReady,
   onInspectFinding,
   onOpenVersions,
   onDiscussRecommendation,
+  onSwitchToLatest,
+  onApplied,
 }: RecommendationsTabProps) {
-  const recsQuery = useRecommendations(datasetId);
+  const recsQuery = useRecommendations(
+    datasetId,
+    activeVersionId,
+    activeProfileId,
+    !activeVersionId || Boolean(activeProfileId),
+  );
   const { runRecommendations, validateRecommendation, applyRecommendation } =
     useDatasetMutations(datasetId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const items = recsQuery.data?.items ?? [];
+  const items = !activeVersionId || activeProfileId ? (recsQuery.data?.items ?? []) : [];
   const active =
     items.find((r) => r.recommendation_id === selectedId) ?? items[0] ?? null;
 
@@ -448,7 +495,7 @@ export default function RecommendationsTab({
           variant="secondary"
           size="sm"
           onClick={() => runRecommendations.mutate()}
-          disabled={!detectionsReady || runRecommendations.isPending}
+          disabled={!detectionsReady || !isLatestVersion || runRecommendations.isPending}
         >
           <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>
@@ -541,8 +588,10 @@ export default function RecommendationsTab({
         <div className="lg:col-span-5">
           {active && (
             <ValidationHistoryPanel
+              key={active.recommendation_id}
               datasetId={datasetId}
               latestVersionId={latestVersionId}
+              latestVersionNumber={latestVersionNumber}
               isLatestVersion={isLatestVersion}
               recommendation={active}
               onValidate={() =>
@@ -550,15 +599,24 @@ export default function RecommendationsTab({
               }
               isValidating={validateRecommendation.isPending}
               onApply={() =>
-                applyRecommendation.mutate({
-                  recommendationId: active.recommendation_id,
-                  expectedVersionId: latestVersionId,
-                })
+                applyRecommendation.mutate(
+                  {
+                    recommendationId: active.recommendation_id,
+                    expectedVersionId: latestVersionId,
+                  },
+                  {
+                    onSuccess: (res) => {
+                      setSelectedId(null);
+                      onApplied?.(res);
+                    },
+                  },
+                )
               }
               isApplying={applyRecommendation.isPending}
               applyResult={applyRecommendation.data}
               onOpenVersions={onOpenVersions}
               onDiscuss={onDiscussRecommendation}
+              onSwitchToLatest={onSwitchToLatest}
             />
           )}
         </div>

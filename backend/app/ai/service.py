@@ -144,10 +144,18 @@ class ReasoningService:
         *,
         offset: int,
         limit: int,
+        version_id: UUID | None = None,
+        profile_id: UUID | None = None,
     ) -> tuple[list[AIInterpretation], int]:
         if not self._dataset_exists(dataset_id):
             raise InterpretationNotAvailableError()
-        items, total = self.repository.list_for_dataset(dataset_id, offset=offset, limit=limit)
+        items, total = self.repository.list_for_dataset(
+            dataset_id,
+            offset=offset,
+            limit=limit,
+            version_id=version_id,
+            profile_id=profile_id,
+        )
         return list(items), total
 
     # ------------------------------------------------------------------

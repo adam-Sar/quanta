@@ -88,10 +88,30 @@ export default function DatasetWorkbenchPage() {
     !activeVersion || !latestVersion || activeVersion.id === latestVersion.id;
 
   const profileQuery = useDatasetProfile(datasetId, activeVersionId, isLatestVersion);
-  const findingsQuery = useDatasetFindings(datasetId, 1, activeVersionId || undefined);
+  const profileReady = Boolean(profileQuery.data) && !isNotReadyConflict(profileQuery.error);
+  const activeProfileId = profileReady ? profileQuery.data?.profile_id : undefined;
+  const scopedReady = !activeVersionId || Boolean(activeProfileId);
+
+  const findingsQuery = useDatasetFindings(
+    datasetId,
+    1,
+    activeVersionId || undefined,
+    activeProfileId,
+    scopedReady,
+  );
   const scoreQuery = useDatasetScore(datasetId, activeVersionId, isLatestVersion);
-  const interpretationsQuery = useInterpretations(datasetId);
-  const recommendationsQuery = useRecommendations(datasetId);
+  const interpretationsQuery = useInterpretations(
+    datasetId,
+    activeVersionId || undefined,
+    activeProfileId,
+    scopedReady,
+  );
+  const recommendationsQuery = useRecommendations(
+    datasetId,
+    activeVersionId || undefined,
+    activeProfileId,
+    scopedReady,
+  );
 
   const mutations = useDatasetMutations(datasetId);
 
@@ -166,18 +186,17 @@ export default function DatasetWorkbenchPage() {
   }
 
   const dataset = datasetQuery.data;
-  const profileReady = Boolean(profileQuery.data) && !isNotReadyConflict(profileQuery.error);
-  const activeProfileId = profileQuery.data?.profile_id;
-  const activeFindings = (findingsQuery.data?.items ?? []).filter((f) =>
-    activeProfileId ? f.profile_id === activeProfileId : true,
-  );
-  const findingsCount = activeProfileId
-    ? activeFindings.length
-    : (findingsQuery.data?.pagination.total_items ?? 0);
-  const detectionsReady = findingsQuery.isSuccess && findingsCount > 0;
+  const activeFindings = scopedReady ? (findingsQuery.data?.items ?? []) : [];
+  const findingsCount = scopedReady
+    ? (findingsQuery.data?.pagination.total_items ?? activeFindings.length)
+    : 0;
+  const detectionsReady = scopedReady && findingsQuery.isSuccess && findingsCount > 0;
   const scoreReady = Boolean(scoreQuery.data) && !isNotReadyConflict(scoreQuery.error);
-  const aiReady = (interpretationsQuery.data?.items.length ?? 0) > 0;
-  const recsCount = recommendationsQuery.data?.pagination.total_items ?? 0;
+  const aiReady = scopedReady && (interpretationsQuery.data?.items.length ?? 0) > 0;
+  const scopedRecs = scopedReady ? (recommendationsQuery.data?.items ?? []) : [];
+  const recsCount = scopedReady
+    ? (recommendationsQuery.data?.pagination.total_items ?? scopedRecs.length)
+    : 0;
   const recsReady = recsCount > 0;
 
   return (
@@ -349,6 +368,23 @@ export default function DatasetWorkbenchPage() {
         </div>
       </div>
 
+      {!isLatestVersion && latestVersion && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] border border-[#fde68a] bg-[var(--status-warning-bg)] px-4 py-2.5 text-[13px] text-[var(--text-primary)]">
+          <span>
+            Viewing historical version <strong>v{activeVersion?.version_number}</strong>{" "}
+            (read-only). Analysis, validation, and transformations run on latest{" "}
+            <strong>v{latestVersion.version_number}</strong>.
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setSelectedVersionId("")}
+          >
+            Switch to v{latestVersion.version_number} (latest)
+          </Button>
+        </div>
+      )}
+
       {Boolean(pipelineError) && (
         <ErrorBanner error={pipelineError} title="Pipeline run stopped" />
       )}
@@ -472,13 +508,15 @@ export default function DatasetWorkbenchPage() {
             datasetName={dataset.name}
             versionId={activeVersion?.id}
             versionNumber={activeVersion?.version_number}
+            activeProfileId={activeProfileId}
+            isLatestVersion={isLatestVersion}
             detectionsReady={detectionsReady}
             findings={activeFindings}
-            recommendations={recommendationsQuery.data?.items ?? []}
+            recommendations={scopedRecs}
             focusRecommendationId={focusedRecId}
             autoPrompt={(() => {
               if (!shouldAutoPrompt || !focusedRecId) return null;
-              const rec = (recommendationsQuery.data?.items ?? []).find(
+              const rec = scopedRecs.find(
                 (r) => r.recommendation_id === focusedRecId,
               );
               if (!rec) {
@@ -492,19 +530,25 @@ export default function DatasetWorkbenchPage() {
             onOpenRecommendations={() =>
               setTab("recommendations", { rec: null, autoprompt: null })
             }
+            onApplied={() => setSelectedVersionId("")}
           />
         )}
 
         {activeTab === "recommendations" && (
           <RecommendationsTab
             datasetId={datasetId}
+            activeVersionId={activeVersionId || undefined}
+            activeProfileId={activeProfileId}
             latestVersionId={latestVersion?.id}
+            latestVersionNumber={latestVersion?.version_number}
             isLatestVersion={isLatestVersion}
             detectionsReady={detectionsReady}
             onInspectFinding={(findingId) =>
               setTab("findings", { finding: findingId, column: null })
             }
             onOpenVersions={() => setTab("versions", { column: null, finding: null })}
+            onSwitchToLatest={() => setSelectedVersionId("")}
+            onApplied={() => setSelectedVersionId("")}
             onDiscussRecommendation={(rec) =>
               setTab("ai", {
                 rec: rec.recommendation_id,

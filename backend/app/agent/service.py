@@ -22,6 +22,7 @@ from app.core.exceptions import ApplicationError
 from app.db.models.agent_thread import AgentMessage, AgentThread
 from app.db.models.dataset import Dataset, DatasetVersion
 from app.db.models.recommendation import Recommendation
+from app.db.repositories.recommendations import RecommendationRepository
 from app.recommendations.exceptions import RecommendationNotFoundError
 from app.services.exceptions import DatasetNotFoundError
 
@@ -303,6 +304,12 @@ class AgentService:
                 .order_by(Recommendation.priority.desc())
             ).all()
         )
+        if recs:
+            RecommendationRepository(self.session).delete_for_profile_version(
+                recs[0].profile_id,
+                keep_ids=uuids,
+            )
+            self.session.commit()
         logger.info(
             "agent_recommendation_audit_completed",
             extra={

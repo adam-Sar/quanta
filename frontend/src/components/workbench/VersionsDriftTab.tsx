@@ -384,11 +384,19 @@ export default function VersionsDriftTab({ datasetId }: { datasetId: string }) {
   const targetProfileQuery = useDatasetProfile(datasetId, targetId, false);
   const baseScoreQuery = useDatasetScore(datasetId, baseId, false);
   const targetScoreQuery = useDatasetScore(datasetId, targetId, false);
-  const baseFindingsQuery = useDatasetFindings(datasetId, 1, baseId || undefined);
+  const baseFindingsQuery = useDatasetFindings(
+    datasetId,
+    1,
+    baseId || undefined,
+    baseProfileQuery.data?.profile_id,
+    Boolean(baseId && baseProfileQuery.data?.profile_id),
+  );
   const targetFindingsQuery = useDatasetFindings(
     datasetId,
     1,
     targetId || undefined,
+    targetProfileQuery.data?.profile_id,
+    Boolean(targetId && targetProfileQuery.data?.profile_id),
   );
 
   const baseRowsQuery = useVersionRows(

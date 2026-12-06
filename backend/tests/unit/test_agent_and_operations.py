@@ -394,6 +394,17 @@ def test_agent_tools_and_api_routes(
         )
     )
     assert finding["matched_rows"] == 0
+    finding_again = json.loads(
+        tools["propose_custom_finding"].invoke(
+            {
+                "column": "code",
+                "filters": [{"column": "code", "op": "regex_not_match", "value": "^[A-Z]{3}$"}],
+                "severity": "medium",
+                "description": "Code must be 3 uppercase letters",
+            }
+        )
+    )
+    assert finding_again["finding_id"] == finding["finding_id"]
 
     proposed = json.loads(
         tools["propose_recommendation"].invoke(

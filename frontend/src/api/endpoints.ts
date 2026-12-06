@@ -81,13 +81,22 @@ export const findingsApi = {
     requestJson<DetectionRunResponse>(`/datasets/${datasetId}/detections`, {
       method: "POST",
     }),
-  list: (datasetId: string, page = 1, pageSize = 200, versionId?: string) => {
+  list: (
+    datasetId: string,
+    page = 1,
+    pageSize = 200,
+    versionId?: string,
+    profileId?: string,
+  ) => {
     const params = new URLSearchParams({
       page: String(page),
       page_size: String(pageSize),
     });
     if (versionId) {
       params.set("version_id", versionId);
+    }
+    if (profileId) {
+      params.set("profile_id", profileId);
     }
     return requestJson<FindingListResponse>(
       `/datasets/${datasetId}/detections?${params.toString()}`,
@@ -143,10 +152,27 @@ export const aiApi = {
     requestJson<AIInterpretationResponse>(
       `/datasets/${datasetId}/interpretations/${interpretationId}`,
     ),
-  list: (datasetId: string, page = 1, pageSize = 50) =>
-    requestJson<AIInterpretationListResponse>(
-      withPage(`/datasets/${datasetId}/interpretations`, page, pageSize),
-    ),
+  list: (
+    datasetId: string,
+    page = 1,
+    pageSize = 50,
+    versionId?: string,
+    profileId?: string,
+  ) => {
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+    });
+    if (versionId) {
+      params.set("version_id", versionId);
+    }
+    if (profileId) {
+      params.set("profile_id", profileId);
+    }
+    return requestJson<AIInterpretationListResponse>(
+      `/datasets/${datasetId}/interpretations?${params.toString()}`,
+    );
+  },
 };
 
 export const recommendationsApi = {
@@ -159,10 +185,27 @@ export const recommendationsApi = {
     requestJson<RecommendationResponse>(
       `/datasets/${datasetId}/recommendations/${recommendationId}`,
     ),
-  list: (datasetId: string, page = 1, pageSize = 50) =>
-    requestJson<RecommendationListResponse>(
-      withPage(`/datasets/${datasetId}/recommendations`, page, pageSize),
-    ),
+  list: (
+    datasetId: string,
+    page = 1,
+    pageSize = 50,
+    versionId?: string,
+    profileId?: string,
+  ) => {
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+    });
+    if (versionId) {
+      params.set("version_id", versionId);
+    }
+    if (profileId) {
+      params.set("profile_id", profileId);
+    }
+    return requestJson<RecommendationListResponse>(
+      `/datasets/${datasetId}/recommendations?${params.toString()}`,
+    );
+  },
   validate: (datasetId: string, recommendationId: string) =>
     requestJson<ValidationResponse>(
       `/datasets/${datasetId}/recommendations/${recommendationId}/validate`,

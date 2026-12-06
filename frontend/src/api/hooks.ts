@@ -35,15 +35,17 @@ export const queryKeys = {
   profile: (id: string, versionId?: string) =>
     ["dataset", id, "profile", versionId ?? "latest"] as const,
   profiles: (id: string) => ["dataset", id, "profiles"] as const,
-  findings: (id: string, page: number, versionId?: string) =>
-    ["dataset", id, "findings", page, versionId ?? "all"] as const,
+  findings: (id: string, page: number, versionId?: string, profileId?: string) =>
+    ["dataset", id, "findings", page, versionId ?? "all", profileId ?? "all"] as const,
   score: (id: string, versionId?: string) =>
     ["dataset", id, "score", versionId ?? "latest"] as const,
   scores: (id: string) => ["dataset", id, "scores"] as const,
   comparisons: (id: string) => ["dataset", id, "comparisons"] as const,
   lineage: (id: string) => ["dataset", id, "lineage"] as const,
-  interpretations: (id: string) => ["dataset", id, "interpretations"] as const,
-  recommendations: (id: string) => ["dataset", id, "recommendations"] as const,
+  interpretations: (id: string, versionId?: string, profileId?: string) =>
+    ["dataset", id, "interpretations", versionId ?? "all", profileId ?? "all"] as const,
+  recommendations: (id: string, versionId?: string, profileId?: string) =>
+    ["dataset", id, "recommendations", versionId ?? "all", profileId ?? "all"] as const,
   validations: (id: string, recId: string) =>
     ["dataset", id, "recommendations", recId, "validations"] as const,
   jobs: (id: string) => ["dataset", id, "jobs"] as const,
@@ -133,11 +135,13 @@ export function useDatasetFindings(
   datasetId: string,
   page = 1,
   versionId?: string,
+  profileId?: string,
+  enabled = true,
 ) {
   return useQuery({
-    queryKey: queryKeys.findings(datasetId, page, versionId),
-    queryFn: () => findingsApi.list(datasetId, page, 200, versionId),
-    enabled: Boolean(datasetId),
+    queryKey: queryKeys.findings(datasetId, page, versionId, profileId),
+    queryFn: () => findingsApi.list(datasetId, page, 200, versionId, profileId),
+    enabled: Boolean(datasetId && enabled),
     retry: retryUnlessMissingOrConflict,
   });
 }
@@ -185,20 +189,30 @@ export function useDatasetComparisons(datasetId: string) {
   });
 }
 
-export function useInterpretations(datasetId: string) {
+export function useInterpretations(
+  datasetId: string,
+  versionId?: string,
+  profileId?: string,
+  enabled = true,
+) {
   return useQuery({
-    queryKey: queryKeys.interpretations(datasetId),
-    queryFn: () => aiApi.list(datasetId, 1, 20),
-    enabled: Boolean(datasetId),
+    queryKey: queryKeys.interpretations(datasetId, versionId, profileId),
+    queryFn: () => aiApi.list(datasetId, 1, 20, versionId, profileId),
+    enabled: Boolean(datasetId && enabled),
     retry: retryUnlessMissingOrConflict,
   });
 }
 
-export function useRecommendations(datasetId: string) {
+export function useRecommendations(
+  datasetId: string,
+  versionId?: string,
+  profileId?: string,
+  enabled = true,
+) {
   return useQuery({
-    queryKey: queryKeys.recommendations(datasetId),
-    queryFn: () => recommendationsApi.list(datasetId, 1, 50),
-    enabled: Boolean(datasetId),
+    queryKey: queryKeys.recommendations(datasetId, versionId, profileId),
+    queryFn: () => recommendationsApi.list(datasetId, 1, 50, versionId, profileId),
+    enabled: Boolean(datasetId && enabled),
     retry: retryUnlessMissingOrConflict,
   });
 }

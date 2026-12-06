@@ -534,6 +534,93 @@ describe("RecommendationsTab preview-only guardrail", () => {
     expect(onDiscuss).toHaveBeenCalledTimes(1);
     expect(onDiscuss.mock.calls[0]?.[0]?.recommendation_id).toBe("rec-1");
   });
+
+  it("shows read-only switch-to-latest banner when viewing an older version", async () => {
+    const user = userEvent.setup();
+    const onSwitchToLatest = vi.fn();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/recommendations?") && !url.includes("/validations")) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                recommendation_id: "rec-1",
+                dataset_id: "ds-1",
+                profile_id: "prof-1",
+                kind: "duplicate_removal",
+                severity: "high",
+                title: "Drop duplicate rows",
+                rationale: "Removes duplicate rows.",
+                affected_columns: [],
+                supporting_finding_ids: [],
+                confidence: 0.9,
+                priority: 80,
+                operation: { kind: "drop_duplicates", params: {}, preview_only: true },
+                formula_version: "task8-1.0",
+                components: {},
+                created_at: "2026-12-06T10:00:00Z",
+              },
+            ],
+            pagination: { page: 1, page_size: 50, total_items: 1, total_pages: 1 },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              validation_id: "val-old",
+              dataset_id: "ds-1",
+              dataset_version_id: "ver-1",
+              profile_id: "prof-1",
+              recommendation_id: "rec-1",
+              operation_kind: "drop_duplicates",
+              status: "valid",
+              title: "Preview",
+              rationale: "Removes duplicate rows.",
+              impact: {
+                affected_rows: 2,
+                affected_columns: [],
+                summary: "Removes 2 duplicate rows.",
+                unexpected_side_effects: [],
+              },
+              components: {},
+              formula_version: "task9-1.0",
+              created_at: "2026-12-06T10:01:00Z",
+            },
+          ],
+          pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1 },
+        }),
+        { status: 200 },
+      );
+    });
+
+    renderWithQuery(
+      <RecommendationsTab
+        datasetId="ds-1"
+        activeVersionId="ver-1"
+        activeProfileId="prof-1"
+        latestVersionId="ver-2"
+        latestVersionNumber={2}
+        isLatestVersion={false}
+        detectionsReady={true}
+        onInspectFinding={() => {}}
+        onSwitchToLatest={onSwitchToLatest}
+      />,
+    );
+
+    const switchBtn = await screen.findByRole("button", { name: /Switch to latest/i });
+    expect(
+      await screen.findByText(/This preview ran on an earlier dataset version/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Validate impact/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Apply transformation/i })).toBeDisabled();
+    await user.click(switchBtn);
+    expect(onSwitchToLatest).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("AgentChatPanel autoPrompt & context binding", () => {

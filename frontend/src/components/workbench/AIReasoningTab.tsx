@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpRight, Bot, Info, MessageSquarePlus, Play } from "lucide-react";
 import {
   useAgentThreads,
@@ -19,6 +19,8 @@ interface AIReasoningTabProps {
   datasetName?: string;
   versionId?: string;
   versionNumber?: number;
+  activeProfileId?: string;
+  isLatestVersion?: boolean;
   detectionsReady: boolean;
   findings: FindingResponse[];
   recommendations?: RecommendationResponse[];
@@ -26,6 +28,7 @@ interface AIReasoningTabProps {
   autoPrompt?: string | null;
   onInspectFinding: (findingId: string) => void;
   onOpenRecommendations?: () => void;
+  onApplied?: () => void;
 }
 
 export default function AIReasoningTab({
@@ -33,6 +36,8 @@ export default function AIReasoningTab({
   datasetName,
   versionId,
   versionNumber,
+  activeProfileId,
+  isLatestVersion = true,
   detectionsReady,
   findings,
   recommendations = [],
@@ -40,14 +45,24 @@ export default function AIReasoningTab({
   autoPrompt,
   onInspectFinding,
   onOpenRecommendations,
+  onApplied,
 }: AIReasoningTabProps) {
-  const interpretationsQuery = useInterpretations(datasetId);
+  const interpretationsQuery = useInterpretations(
+    datasetId,
+    versionId,
+    activeProfileId,
+    !versionId || Boolean(activeProfileId),
+  );
   const threadsQuery = useAgentThreads(datasetId);
   const { runInterpretation, invalidateWorkbench } = useDatasetMutations(datasetId);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
 
-  const runs = interpretationsQuery.data?.items ?? [];
+  useEffect(() => {
+    setSelectedIdx(0);
+  }, [datasetId, versionId, activeProfileId]);
+
+  const runs = !versionId || activeProfileId ? (interpretationsQuery.data?.items ?? []) : [];
   const active = runs[selectedIdx] ?? runs[0] ?? null;
   const threads = threadsQuery.data ?? [];
   const resolvedThreadId = activeThreadId ?? (autoPrompt ? null : threads[0]?.thread_id ?? null);
@@ -71,7 +86,10 @@ export default function AIReasoningTab({
             autoPrompt={autoPrompt}
             threadId={resolvedThreadId}
             onThreadChange={setActiveThreadId}
-            onApplied={() => invalidateWorkbench()}
+            onApplied={() => {
+              invalidateWorkbench();
+              onApplied?.();
+            }}
             onOpenRecommendations={onOpenRecommendations}
           />
         </div>
@@ -150,8 +168,8 @@ export default function AIReasoningTab({
                 ? "Generate a structured summary over the current findings."
                 : "Run detectors first so AI reasoning has findings to inspect."
             }
-            actionLabel={detectionsReady ? "Generate summary" : undefined}
-            onAction={detectionsReady ? () => runInterpretation.mutate() : undefined}
+          actionLabel={detectionsReady && isLatestVersion ? "Generate summary" : undefined}
+          onAction={detectionsReady && isLatestVersion ? () => runInterpretation.mutate() : undefined}
             actionDisabled={runInterpretation.isPending}
           />
         </div>
@@ -195,7 +213,7 @@ export default function AIReasoningTab({
                   setSelectedIdx(0);
                   runInterpretation.mutate();
                 }}
-                disabled={!detectionsReady || runInterpretation.isPending}
+                disabled={!detectionsReady || !isLatestVersion || runInterpretation.isPending}
               >
                 <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
                 <span>

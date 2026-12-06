@@ -131,10 +131,18 @@ class RecommendationService:
         *,
         offset: int,
         limit: int,
+        version_id: UUID | None = None,
+        profile_id: UUID | None = None,
     ) -> tuple[list[Recommendation], int]:
         if not self._dataset_exists(dataset_id):
             raise DatasetNotFoundError(dataset_id)
-        items, total = self.repository.list_for_dataset(dataset_id, offset=offset, limit=limit)
+        items, total = self.repository.list_for_dataset(
+            dataset_id,
+            offset=offset,
+            limit=limit,
+            version_id=version_id,
+            profile_id=profile_id,
+        )
         return list(items), total
 
     # ------------------------------------------------------------------
@@ -196,6 +204,7 @@ class RecommendationService:
     ) -> list[Recommendation]:
         rows: list[Recommendation] = []
         try:
+            self.repository.delete_for_profile_version(run.profile_id)
             for recommendation in run.recommendations:
                 components = _build_components(
                     recommendation=recommendation,

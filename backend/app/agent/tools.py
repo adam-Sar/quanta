@@ -855,24 +855,39 @@ def build_agent_tools(
             return _dump({"error": f"Column '{missing}' does not exist."})
         matched_count = frame.filter(compile_polars_filter(filters)).height
         rate = matched_count / max(frame.height, 1)
-        finding_row = Finding(
-            dataset_id=ds_id,
-            dataset_version_id=version.id,
-            profile_id=profile.id,
-            kind="invalid_values",
-            severity=severity,
-            column_name=column,
-            metric="agent_rule_match_rate",
-            value=rate,
-            threshold=0.0,
-            description=description,
-            details={
-                "matched_rows": matched_count,
-                "total_rows": frame.height,
-                "filters": [f.model_dump() for f in filters],
-            },
+        details_payload = {
+            "matched_rows": matched_count,
+            "total_rows": frame.height,
+            "filters": [f.model_dump() for f in filters],
+        }
+        existing_finding = session.scalar(
+            select(Finding).where(
+                Finding.profile_id == profile.id,
+                Finding.column_name == column,
+                Finding.metric == "agent_rule_match_rate",
+                Finding.description == description,
+            )
         )
-        session.add(finding_row)
+        if existing_finding is not None:
+            existing_finding.severity = severity  # type: ignore[assignment]
+            existing_finding.value = rate
+            existing_finding.details = details_payload
+            finding_row = existing_finding
+        else:
+            finding_row = Finding(
+                dataset_id=ds_id,
+                dataset_version_id=version.id,
+                profile_id=profile.id,
+                kind="invalid_values",
+                severity=severity,
+                column_name=column,
+                metric="agent_rule_match_rate",
+                value=rate,
+                threshold=0.0,
+                description=description,
+                details=details_payload,
+            )
+            session.add(finding_row)
         session.commit()
         session.refresh(finding_row)
         acc.record(

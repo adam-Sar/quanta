@@ -34,9 +34,12 @@ class FindingRepository:
         offset: int,
         limit: int,
         version_id: UUID | None = None,
+        profile_id: UUID | None = None,
     ) -> tuple[Sequence[Finding], int]:
         base_filter = Finding.dataset_id == dataset_id
-        if version_id is not None:
+        if profile_id is not None:
+            base_filter = base_filter & (Finding.profile_id == profile_id)
+        elif version_id is not None:
             base_filter = base_filter & (Finding.dataset_version_id == version_id)
         total = (
             self.session.scalar(select(func.count()).select_from(Finding).where(base_filter)) or 0

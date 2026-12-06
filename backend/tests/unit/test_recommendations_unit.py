@@ -508,3 +508,31 @@ def test_recommendation_service_get_recommendation_returns_row(
     rows = service.recommend(dataset_id)
     fetched = service.get_recommendation(rows[0].id)
     assert fetched.id == rows[0].id
+
+
+def test_recommendation_rerun_replaces_previous_rows_and_filters_by_profile(
+    session: Session,
+    settings: Settings,
+) -> None:
+    storage = LocalFileStorage(settings.storage_path)
+    dataset_id, profile_id = _seed_dataset_with_findings(session, settings, storage)
+    service = RecommendationService(
+        session=session,
+        repository=RecommendationRepository(session),
+        finding_repository=FindingRepository(session),
+        score_repository=QualityScoreRepository(session),
+        interpretation_repository=AIInterpretationRepository(session),
+        settings=settings,
+    )
+    first = service.recommend(dataset_id)
+    first_id = first[0].id
+
+    second = service.recommend(dataset_id)
+    assert len(second) == 1
+    assert second[0].id != first_id
+
+    items, total = service.list_for_dataset(
+        dataset_id, offset=0, limit=10, profile_id=profile_id
+    )
+    assert total == 1
+    assert [row.id for row in items] == [second[0].id]

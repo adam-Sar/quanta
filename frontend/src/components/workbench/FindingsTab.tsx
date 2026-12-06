@@ -72,14 +72,26 @@ export default function FindingsTab({
   const [columnFilter, setColumnFilter] = useState<string>(initialColumnFilter ?? "all");
   const [selectedFinding, setSelectedFinding] = useState<FindingResponse | null>(null);
 
-  const findingsQuery = useDatasetFindings(datasetId, page, versionId);
+  const findingsQuery = useDatasetFindings(
+    datasetId,
+    page,
+    versionId,
+    activeProfileId,
+    !versionId || Boolean(activeProfileId),
+  );
   const { runDetections } = useDatasetMutations(datasetId);
 
+  useEffect(() => {
+    setPage(1);
+    setSelectedFinding(null);
+  }, [datasetId, versionId, activeProfileId]);
+
   const items = useMemo(() => {
+    if (versionId && !activeProfileId) return [];
     const raw = findingsQuery.data?.items ?? [];
     if (!activeProfileId) return raw;
     return raw.filter((f) => f.profile_id === activeProfileId);
-  }, [findingsQuery.data?.items, activeProfileId]);
+  }, [findingsQuery.data?.items, versionId, activeProfileId]);
 
   useEffect(() => {
     if (initialColumnFilter) {

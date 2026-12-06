@@ -75,11 +75,16 @@ class DetectionService:
         offset: int,
         limit: int,
         version_id: UUID | None = None,
+        profile_id: UUID | None = None,
     ) -> tuple[list[Finding], int]:
         if not self._dataset_exists(dataset_id):
             raise DatasetNotFoundError(dataset_id)
         items, total = self.repository.list_for_dataset(
-            dataset_id, offset=offset, limit=limit, version_id=version_id
+            dataset_id,
+            offset=offset,
+            limit=limit,
+            version_id=version_id,
+            profile_id=profile_id,
         )
         return list(items), total
 
