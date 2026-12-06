@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING
 from uuid import UUID
+
+if TYPE_CHECKING:
+    pass
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,12 +19,7 @@ from app.db.repositories.findings import FindingRepository
 from app.db.repositories.profiles import ProfileRepository
 from app.detection.detectors import run_all_detectors
 from app.detection.exceptions import DetectionNotProfileableError
-from app.detection.types import (
-    Finding as DomainFinding,
-)
-from app.detection.types import (
-    PersistedFinding,
-)
+from app.detection.types import Finding as DomainFinding
 from app.profiling.service import to_api_profile
 from app.services.exceptions import DatasetNotFoundError
 
@@ -206,60 +204,8 @@ def _finding_differs(existing: Finding, candidate: DomainFinding) -> bool:
     )
 
 
-def to_persisted_finding(row: Finding) -> PersistedFinding:
-    """Translate an ORM Finding into a domain PersistedFinding."""
-
-    return PersistedFinding(
-        finding_id=row.id,
-        dataset_id=row.dataset_id,
-        dataset_version_id=row.dataset_version_id,
-        profile_id=row.profile_id,
-        kind=row.kind,
-        severity=row.severity,
-        column_name=row.column_name,
-        metric=row.metric,
-        value=float(row.value),
-        threshold=float(row.threshold),
-        description=row.description,
-        details=dict(row.details) if row.details else {},
-    )
-
-
-def finding_to_dict(finding: DomainFinding | PersistedFinding) -> dict[str, Any]:
-    """Render a finding to a dict for API serialization."""
-
-    if isinstance(finding, DomainFinding):
-        return {
-            "finding_id": getattr(finding, "finding_id", None),
-            "kind": finding.kind.value,
-            "severity": finding.severity.value,
-            "column_name": finding.column_name,
-            "metric": finding.metric,
-            "value": finding.value,
-            "threshold": finding.threshold,
-            "description": finding.description,
-            "details": finding.details,
-        }
-    return {
-        "finding_id": finding.finding_id,
-        "dataset_id": finding.dataset_id,
-        "dataset_version_id": finding.dataset_version_id,
-        "profile_id": finding.profile_id,
-        "kind": finding.kind.value,
-        "severity": finding.severity.value,
-        "column_name": finding.column_name,
-        "metric": finding.metric,
-        "value": finding.value,
-        "threshold": finding.threshold,
-        "description": finding.description,
-        "details": finding.details,
-    }
-
-
 # Re-export DatasetNotFoundError for the API surface.
 __all__ = [
     "DatasetNotFoundError",
     "DetectionService",
-    "finding_to_dict",
-    "to_persisted_finding",
 ]

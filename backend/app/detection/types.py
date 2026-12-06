@@ -63,31 +63,3 @@ class DetectorResult:
 
     kind: FindingKind
     findings: tuple[Finding, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class DatasetDetectionResult:
-    """Domain container for the per-profile detection run."""
-
-    dataset_id: UUID
-    dataset_version_id: UUID
-    profile_id: UUID
-    findings: tuple[Finding, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class PersistedFinding:
-    """Domain shape of a finding row loaded from PostgreSQL."""
-
-    finding_id: UUID
-    dataset_id: UUID
-    dataset_version_id: UUID
-    profile_id: UUID
-    kind: FindingKind
-    severity: FindingSeverity
-    column_name: str | None
-    metric: str
-    value: float
-    threshold: float
-    description: str
-    details: dict[str, Any]

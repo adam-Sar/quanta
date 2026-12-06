@@ -1,9 +1,4 @@
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type UseQueryOptions,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QuantaApiError } from "./client";
 import {
   agentApi,
@@ -21,7 +16,6 @@ import type {
   DatasetProfileResponse,
   HistoryComparisonRequest,
   JobCreateRequest,
-  JobResponse,
   QualityScoreResponse,
 } from "./types";
 
@@ -237,26 +231,6 @@ export function useDatasetJobs(datasetId: string) {
     queryFn: () => jobsApi.listForDataset(datasetId, 1, 50),
     enabled: Boolean(datasetId),
     retry: retryUnlessMissingOrConflict,
-  });
-}
-
-export function useJobPolling(
-  jobId: string | null,
-  options?: Omit<UseQueryOptions<JobResponse>, "queryKey" | "queryFn">,
-) {
-  return useQuery<JobResponse>({
-    queryKey: queryKeys.job(jobId ?? ""),
-    queryFn: () => jobsApi.get(jobId!),
-    enabled: Boolean(jobId),
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      if (!status || status === "succeeded" || status === "failed") {
-        return false;
-      }
-      const attempt = query.state.dataUpdateCount;
-      return Math.min(500 * 2 ** Math.min(attempt, 4), 5000);
-    },
-    ...options,
   });
 }
 

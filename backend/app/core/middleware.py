@@ -31,7 +31,7 @@ from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 
 from app.core.config import Settings, get_settings
-from app.core.logging import bind_request_id, get_request_id, reset_request_id
+from app.core.logging import bind_request_id, reset_request_id
 from app.core.metrics import RECORDER, RequestObservation, now_monotonic_ns
 from app.core.ratelimit import SlidingWindowRateLimiter
 from app.schemas.common import ErrorDetail, ErrorResponse

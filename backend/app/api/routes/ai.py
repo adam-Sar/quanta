@@ -8,9 +8,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.ai.service import (
-    ReasoningService,
-)
+from app.ai.service import ReasoningService
+from app.api.dependencies import get_reasoning_service
 from app.db.models.ai_interpretation import AIInterpretation
 from app.schemas.ai import (
     AIInterpretationListResponse,
@@ -83,14 +82,7 @@ def _pagination(page: int, page_size: int, total_items: int) -> Pagination:
 )
 def create_dataset_interpretation(
     dataset_id: UUID,
-    service: Annotated[
-        ReasoningService,
-        Depends(
-            __import__(
-                "app.api.dependencies", fromlist=["get_reasoning_service"]
-            ).get_reasoning_service
-        ),
-    ],
+    service: Annotated[ReasoningService, Depends(get_reasoning_service)],
 ) -> AIInterpretationResponse:
     """Run the AI reasoning layer against the latest detection batch."""
 
@@ -108,14 +100,7 @@ def create_dataset_interpretation(
 def get_dataset_interpretation(
     dataset_id: UUID,
     interpretation_id: UUID,
-    service: Annotated[
-        ReasoningService,
-        Depends(
-            __import__(
-                "app.api.dependencies", fromlist=["get_reasoning_service"]
-            ).get_reasoning_service
-        ),
-    ],
+    service: Annotated[ReasoningService, Depends(get_reasoning_service)],
 ) -> AIInterpretationResponse:
     """Return a single persisted interpretation row."""
 
@@ -132,14 +117,7 @@ def get_dataset_interpretation(
 )
 def list_dataset_interpretations(
     dataset_id: UUID,
-    service: Annotated[
-        ReasoningService,
-        Depends(
-            __import__(
-                "app.api.dependencies", fromlist=["get_reasoning_service"]
-            ).get_reasoning_service
-        ),
-    ],
+    service: Annotated[ReasoningService, Depends(get_reasoning_service)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=_DEFAULT_PAGE_SIZE, ge=1, le=_MAX_PAGE_SIZE),
     version_id: Annotated[UUID | None, Query()] = None,

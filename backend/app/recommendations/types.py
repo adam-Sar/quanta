@@ -153,34 +153,11 @@ class RecommendationRun:
 RecommendationComponents = dict[str, Any]
 
 
-@dataclass(frozen=True, slots=True)
-class PersistedRecommendation:
-    """Domain shape of a ``recommendations`` row loaded from PostgreSQL."""
-
-    recommendation_id: UUID
-    dataset_id: UUID
-    profile_id: UUID
-    kind: str
-    severity: str
-    title: str
-    rationale: str
-    affected_columns: tuple[str, ...]
-    supporting_finding_ids: tuple[UUID, ...]
-    confidence: float
-    priority: int
-    operation_kind: str
-    operation_params: dict[str, Any]
-    preview_only: bool
-    formula_version: str
-    created_at: datetime
-
-
 __all__ = [
     "OPERATION_KINDS",
     "RECOMMENDATION_FORMULA_VERSION",
     "RECOMMENDATION_KIND_BY_FINDING",
     "OperationKind",
-    "PersistedRecommendation",
     "Recommendation",
     "RecommendationComponents",
     "RecommendationKind",

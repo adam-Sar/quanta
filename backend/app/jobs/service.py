@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -186,24 +185,4 @@ def _default_title(kind: JobKind) -> str:
     }.get(kind, "Run analysis job")
 
 
-def job_to_dict(row: JobModel) -> dict[str, Any]:
-    """Render a persisted ``Job`` row to an API-friendly dict."""
-
-    return {
-        "job_id": row.id,
-        "dataset_id": row.dataset_id,
-        "profile_id": row.profile_id,
-        "kind": row.kind,
-        "status": row.status,
-        "title": row.title,
-        "parameters": dict(row.parameters or {}),
-        "result": dict(row.result or {}),
-        "error": dict(row.error or {}),
-        "formula_version": row.formula_version,
-        "created_at": row.created_at,
-        "started_at": row.started_at,
-        "completed_at": row.completed_at,
-    }
-
-
-__all__ = ["Job", "JobModel", "JobRequest", "JobService", "job_to_dict"]
+__all__ = ["Job", "JobModel", "JobRequest", "JobService"]

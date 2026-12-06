@@ -314,32 +314,7 @@ def _build_components(
     }
 
 
-def recommendation_to_dict(row: Recommendation) -> dict[str, Any]:
-    """Render a persisted ``Recommendation`` row to an API-friendly dict."""
-
-    return {
-        "recommendation_id": row.id,
-        "dataset_id": row.dataset_id,
-        "profile_id": row.profile_id,
-        "kind": row.kind.value if hasattr(row.kind, "value") else row.kind,
-        "severity": row.severity.value if hasattr(row.severity, "value") else row.severity,
-        "title": row.title,
-        "rationale": row.rationale,
-        "affected_columns": list(row.affected_columns or []),
-        "supporting_finding_ids": list(row.supporting_finding_ids or []),
-        "confidence": float(row.confidence),
-        "priority": int(row.priority),
-        "operation_kind": row.operation_kind,
-        "operation_params": dict(row.operation_params or {}),
-        "preview_only": bool(row.preview_only),
-        "formula_version": row.formula_version,
-        "components": dict(row.components or {}),
-        "created_at": row.created_at,
-    }
-
-
 __all__ = [
     "DatasetNotFoundError",
     "RecommendationService",
-    "recommendation_to_dict",
 ]

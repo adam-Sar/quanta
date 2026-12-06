@@ -155,21 +155,6 @@ class DatasetComparison:
 
 
 @dataclass(frozen=True, slots=True)
-class PersistedHistoryComparison:
-    """Domain shape of a history comparison row loaded from PostgreSQL."""
-
-    comparison_id: UUID
-    dataset_id: UUID
-    base_version_id: UUID
-    target_version_id: UUID
-    schema_diff: SchemaDiff
-    distribution_drift: DistributionDrift
-    score_drift: ScoreDrift
-    formula_version: str
-    created_at: datetime
-
-
-@dataclass(frozen=True, slots=True)
 class LineageEdge:
     """A directed edge in a dataset's version chain.
 
@@ -204,7 +189,6 @@ __all__ = [
     "DriftSeverity",
     "LineageEdge",
     "NumericDrift",
-    "PersistedHistoryComparison",
     "SchemaDiff",
     "ScoreDrift",
 ]

@@ -32,7 +32,6 @@ from app.ai.types import (
     INTERPRETATION_FORMULA_VERSION,
     Hypothesis,
     InterpretationResult,
-    PersistedInterpretation,
     ProviderKind,
 )
 from app.core.config import Settings
@@ -295,25 +294,6 @@ def _parse_uuids(values: Sequence[str]) -> tuple[UUID, ...]:
     return tuple(parsed)
 
 
-def to_persisted_interpretation(row: AIInterpretation) -> PersistedInterpretation:
-    """Translate an ORM ``AIInterpretation`` row into a domain object."""
-
-    return PersistedInterpretation(
-        interpretation_id=row.id,
-        dataset_id=row.dataset_id,
-        profile_id=row.profile_id,
-        provider_name=row.provider_name,
-        model_name=row.model_name,
-        formula_version=row.formula_version,
-        summary=row.summary,
-        hypotheses=tuple(row.hypotheses or []),
-        overall_confidence=float(row.overall_confidence),
-        input_finding_ids=tuple(UUID(value) for value in (row.input_finding_ids or [])),
-        created_at=row.created_at,
-    )
-
-
 __all__ = [
     "ReasoningService",
-    "to_persisted_interpretation",
 ]

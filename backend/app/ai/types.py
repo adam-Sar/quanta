@@ -10,7 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
 from uuid import UUID
 
 # Documented schema version. Bump when the interpretation JSON
@@ -53,15 +52,6 @@ class Hypothesis:
 
 
 @dataclass(frozen=True, slots=True)
-class InterpretationRequest:
-    """Inputs the reasoning layer consumes."""
-
-    dataset_id: UUID
-    profile_id: UUID
-    finding_ids: tuple[UUID, ...] = field(default_factory=tuple)
-
-
-@dataclass(frozen=True, slots=True)
 class InterpretationResult:
     """The full structured output of one reasoning call."""
 
@@ -78,31 +68,10 @@ class InterpretationResult:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class PersistedInterpretation:
-    """Domain shape of an ``ai_interpretations`` row loaded from PostgreSQL."""
-
-    interpretation_id: UUID
-    dataset_id: UUID
-    profile_id: UUID
-    provider_name: str
-    model_name: str
-    formula_version: str
-    summary: str
-    hypotheses: tuple[dict[str, Any], ...] = field(default_factory=tuple)
-    overall_confidence: float = 0.0
-    input_finding_ids: tuple[UUID, ...] = field(default_factory=tuple)
-    created_at: datetime = field(
-        default_factory=lambda: datetime.now(__import__("datetime").timezone.utc)
-    )
-
-
 __all__ = [
     "INTERPRETATION_FORMULA_VERSION",
     "Hypothesis",
     "HypothesisCategory",
-    "InterpretationRequest",
     "InterpretationResult",
-    "PersistedInterpretation",
     "ProviderKind",
 ]

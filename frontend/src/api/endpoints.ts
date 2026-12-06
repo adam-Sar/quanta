@@ -30,11 +30,21 @@ import type {
   ValidationResponse,
 } from "./types";
 
-function withPage(path: string, page = 1, pageSize = 50): string {
+function withPage(
+  path: string,
+  page = 1,
+  pageSize = 50,
+  extra?: Record<string, string | undefined>,
+): string {
   const params = new URLSearchParams({
     page: String(page),
     page_size: String(pageSize),
   });
+  if (extra) {
+    for (const [key, value] of Object.entries(extra)) {
+      if (value) params.set(key, value);
+    }
+  }
   return `${path}?${params.toString()}`;
 }
 
@@ -87,21 +97,13 @@ export const findingsApi = {
     pageSize = 200,
     versionId?: string,
     profileId?: string,
-  ) => {
-    const params = new URLSearchParams({
-      page: String(page),
-      page_size: String(pageSize),
-    });
-    if (versionId) {
-      params.set("version_id", versionId);
-    }
-    if (profileId) {
-      params.set("profile_id", profileId);
-    }
-    return requestJson<FindingListResponse>(
-      `/datasets/${datasetId}/detections?${params.toString()}`,
-    );
-  },
+  ) =>
+    requestJson<FindingListResponse>(
+      withPage(`/datasets/${datasetId}/detections`, page, pageSize, {
+        version_id: versionId,
+        profile_id: profileId,
+      }),
+    ),
 };
 
 export const scoresApi = {
@@ -158,21 +160,13 @@ export const aiApi = {
     pageSize = 50,
     versionId?: string,
     profileId?: string,
-  ) => {
-    const params = new URLSearchParams({
-      page: String(page),
-      page_size: String(pageSize),
-    });
-    if (versionId) {
-      params.set("version_id", versionId);
-    }
-    if (profileId) {
-      params.set("profile_id", profileId);
-    }
-    return requestJson<AIInterpretationListResponse>(
-      `/datasets/${datasetId}/interpretations?${params.toString()}`,
-    );
-  },
+  ) =>
+    requestJson<AIInterpretationListResponse>(
+      withPage(`/datasets/${datasetId}/interpretations`, page, pageSize, {
+        version_id: versionId,
+        profile_id: profileId,
+      }),
+    ),
 };
 
 export const recommendationsApi = {
@@ -191,21 +185,13 @@ export const recommendationsApi = {
     pageSize = 50,
     versionId?: string,
     profileId?: string,
-  ) => {
-    const params = new URLSearchParams({
-      page: String(page),
-      page_size: String(pageSize),
-    });
-    if (versionId) {
-      params.set("version_id", versionId);
-    }
-    if (profileId) {
-      params.set("profile_id", profileId);
-    }
-    return requestJson<RecommendationListResponse>(
-      `/datasets/${datasetId}/recommendations?${params.toString()}`,
-    );
-  },
+  ) =>
+    requestJson<RecommendationListResponse>(
+      withPage(`/datasets/${datasetId}/recommendations`, page, pageSize, {
+        version_id: versionId,
+        profile_id: profileId,
+      }),
+    ),
   validate: (datasetId: string, recommendationId: string) =>
     requestJson<ValidationResponse>(
       `/datasets/${datasetId}/recommendations/${recommendationId}/validate`,

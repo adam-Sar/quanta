@@ -15,7 +15,6 @@ from app.schemas.common import ErrorResponse
 from app.schemas.datasets import Pagination
 from app.schemas.jobs import (
     JobCreateRequest,
-    JobKindLiteral,
     JobListResponse,
     JobResponse,
 )

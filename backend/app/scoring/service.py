@@ -9,7 +9,6 @@ rows are never mutated; a database failure rolls back the insert only.
 from __future__ import annotations
 
 import logging
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -30,11 +29,7 @@ from app.detection.types import (
 )
 from app.scoring.exceptions import ScoringNotProfileableError
 from app.scoring.formula import compute_quality_score
-from app.scoring.types import (
-    DatasetQualityScore,
-    PersistedQualityScore,
-    QualityGrade,
-)
+from app.scoring.types import DatasetQualityScore
 from app.services.exceptions import DatasetNotFoundError
 
 logger = logging.getLogger(__name__)
@@ -254,43 +249,8 @@ def _row_to_domain(row: FindingModel) -> DomainFinding:
     )
 
 
-def to_persisted_score(row: QualityScore) -> PersistedQualityScore:
-    """Translate an ORM ``QualityScore`` into a ``PersistedQualityScore``."""
-
-    return PersistedQualityScore(
-        score_id=row.id,
-        dataset_id=row.dataset_id,
-        dataset_version_id=row.dataset_version_id,
-        profile_id=row.profile_id,
-        finding_count=row.finding_count,
-        score=float(row.score),
-        grade=QualityGrade(row.grade.value if hasattr(row.grade, "value") else row.grade),
-        formula_version=row.formula_version,
-        components=dict(row.components) if row.components else {},
-    )
-
-
-def score_to_dict(row: QualityScore) -> dict[str, Any]:
-    """Render a persisted ``QualityScore`` row to an API-friendly dict."""
-
-    return {
-        "score_id": row.id,
-        "dataset_id": row.dataset_id,
-        "dataset_version_id": row.dataset_version_id,
-        "profile_id": row.profile_id,
-        "finding_count": row.finding_count,
-        "score": float(row.score),
-        "grade": row.grade.value,
-        "formula_version": row.formula_version,
-        "components": dict(row.components) if row.components else {},
-        "created_at": row.created_at,
-    }
-
-
 __all__ = [
     "DatasetNotFoundError",
     "ScoringNotProfileableError",
     "ScoringService",
-    "score_to_dict",
-    "to_persisted_score",
 ]

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 
 class ApiModel(BaseModel):
@@ -20,12 +20,3 @@ class ErrorDetail(ApiModel):
 
 class ErrorResponse(ApiModel):
     error: ErrorDetail
-
-
-class PaginationMeta(ApiModel):
-    """Reserved common pagination shape for collection APIs added in later tasks."""
-
-    page: int = Field(ge=1)
-    page_size: int = Field(ge=1)
-    total_items: int = Field(ge=0)
-    total_pages: int = Field(ge=0)

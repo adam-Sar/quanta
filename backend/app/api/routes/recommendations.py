@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Query, status
+from sqlalchemy import select
 
+from app.agent.service import AgentService
+from app.api.dependencies import (
+    get_recommendation_apply_service,
+    get_recommendation_service,
+)
 from app.api.routes.datasets import _to_version_response
+from app.db.models.dataset import DatasetVersion
+from app.db.models.profile import DatasetProfile
 from app.db.models.recommendation import Recommendation
 from app.recommendations.apply import RecommendationApplyService
 from app.recommendations.service import RecommendationService
@@ -23,6 +32,7 @@ from app.schemas.recommendations import (
 )
 
 router = APIRouter(prefix="/datasets", tags=["recommendations"])
+logger = logging.getLogger(__name__)
 
 _DEFAULT_PAGE_SIZE = 50
 _MAX_PAGE_SIZE = 200
@@ -90,14 +100,7 @@ def _pagination(page: int, page_size: int, total_items: int) -> Pagination:
 )
 def create_dataset_recommendations(
     dataset_id: UUID,
-    service: Annotated[
-        RecommendationService,
-        Depends(
-            __import__(
-                "app.api.dependencies", fromlist=["get_recommendation_service"]
-            ).get_recommendation_service
-        ),
-    ],
+    service: Annotated[RecommendationService, Depends(get_recommendation_service)],
 ) -> list[RecommendationResponse]:
     """Run Gemini agentic auditing when configured, else deterministic fallback rules."""
 
@@ -105,11 +108,6 @@ def create_dataset_recommendations(
         service.settings.resolved_llm_provider == "gemini"
         and service.settings.resolved_gemini_api_key
     ):
-        from sqlalchemy import select
-        from app.agent.service import AgentService
-        from app.db.models.dataset import DatasetVersion
-        from app.db.models.profile import DatasetProfile
-
         latest_version = service.session.scalar(
             select(DatasetVersion)
             .where(DatasetVersion.dataset_id == dataset_id)
@@ -133,8 +131,11 @@ def create_dataset_recommendations(
                 )
                 if agent_rows:
                     return [_to_response(row) for row in agent_rows]
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(
+                    "agent_recommendation_fallback_to_rules",
+                    extra={"dataset_id": str(dataset_id), "error_type": type(exc).__name__},
+                )
 
     rows = service.recommend(dataset_id)
     return [_to_response(row) for row in rows]
@@ -150,14 +151,7 @@ def create_dataset_recommendations(
 def get_dataset_recommendation(
     dataset_id: UUID,
     recommendation_id: UUID,
-    service: Annotated[
-        RecommendationService,
-        Depends(
-            __import__(
-                "app.api.dependencies", fromlist=["get_recommendation_service"]
-            ).get_recommendation_service
-        ),
-    ],
+    service: Annotated[RecommendationService, Depends(get_recommendation_service)],
 ) -> RecommendationResponse:
     """Return a single persisted recommendation row."""
 
@@ -174,14 +168,7 @@ def get_dataset_recommendation(
 )
 def list_dataset_recommendations(
     dataset_id: UUID,
-    service: Annotated[
-        RecommendationService,
-        Depends(
-            __import__(
-                "app.api.dependencies", fromlist=["get_recommendation_service"]
-            ).get_recommendation_service
-        ),
-    ],
+    service: Annotated[RecommendationService, Depends(get_recommendation_service)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=_DEFAULT_PAGE_SIZE, ge=1, le=_MAX_PAGE_SIZE),
     version_id: Annotated[UUID | None, Query()] = None,
@@ -219,11 +206,7 @@ def apply_dataset_recommendation(
     recommendation_id: UUID,
     service: Annotated[
         RecommendationApplyService,
-        Depends(
-            __import__(
-                "app.api.dependencies", fromlist=["get_recommendation_apply_service"]
-            ).get_recommendation_apply_service
-        ),
+        Depends(get_recommendation_apply_service),
     ],
     payload: Annotated[ApplyRecommendationRequest | None, Body()] = None,
 ) -> ApplyRecommendationResponse:

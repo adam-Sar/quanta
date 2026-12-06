@@ -36,10 +36,7 @@ from app.validation.formula import (
     VALIDATION_FORMULA_VERSION,
     preview_recommendation,
 )
-from app.validation.types import (
-    PersistedValidation,
-    ValidationImpact,
-)
+from app.validation.types import ValidationImpact
 
 logger = logging.getLogger(__name__)
 
@@ -309,26 +306,6 @@ class ValidationService:
         }
 
 
-def to_persisted_validation(row: Any) -> PersistedValidation:
-    """Translate an ORM ``Validation`` row into a domain ``PersistedValidation``."""
-
-    return PersistedValidation(
-        validation_id=row.id,
-        dataset_id=row.dataset_id,
-        dataset_version_id=row.dataset_version_id,
-        profile_id=row.profile_id,
-        recommendation_id=row.recommendation_id,
-        operation_kind=row.operation_kind,
-        status=row.status,
-        title=row.title,
-        rationale=row.rationale,
-        impact=dict(row.impact or {}),
-        components=dict(row.components or {}),
-        formula_version=row.formula_version,
-        created_at=row.created_at,
-    )
-
-
 def validation_to_dict(row: Any) -> dict[str, Any]:
     """Render a persisted ``Validation`` row to an API-friendly dict."""
 
@@ -359,6 +336,5 @@ def validation_to_dict(row: Any) -> dict[str, Any]:
 __all__ = [
     "DatasetNotFoundError",
     "ValidationService",
-    "to_persisted_validation",
     "validation_to_dict",
 ]

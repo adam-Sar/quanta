@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.ai.types import HypothesisCategory, ProviderKind
+from app.ai.types import HypothesisCategory
 
 # Maximum payload size in characters; the service truncates any
 # single field that would push the prompt past this budget. The
@@ -88,24 +88,9 @@ def build_interpretation_prompt(
     return header + "\n".join(context_lines)
 
 
-def build_noop_prompt(
-    *,
-    dataset_name: str,
-    profile_id: str,
-) -> str:
-    """A noop-style prompt kept for the deterministic NoopProvider."""
-
-    return (
-        "noop-interpret "
-        f"dataset={dataset_name} profile={profile_id} "
-        f"provider={ProviderKind.NOOP.value}"
-    )
-
-
 __all__ = [
     "DEFAULT_PROMPT_CHAR_BUDGET",
     "InterpretationHypothesisSchema",
     "InterpretationResponseSchema",
     "build_interpretation_prompt",
-    "build_noop_prompt",
 ]
