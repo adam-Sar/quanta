@@ -1,0 +1,474 @@
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { motion } from "motion/react";
+import {
+  Check,
+  ChevronRight,
+  Copy,
+  GitCompare,
+  Play,
+  Sparkles,
+} from "lucide-react";
+import {
+  isNotReadyConflict,
+  useDataset,
+  useDatasetFindings,
+  useDatasetMutations,
+  useDatasetProfile,
+  useDatasetScore,
+  useDatasetVersions,
+  useInterpretations,
+  useRecommendations,
+} from "@/api/hooks";
+import { FormatBadge, GradeBadge } from "@/components/common/DomainBadges";
+import { ErrorBanner } from "@/components/common/ErrorBanner";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn, formatBytes, formatNumber, formatRelativeTime, shortHash } from "@/lib/utils";
+
+const ProfileTab = lazy(() => import("@/components/workbench/ProfileTab"));
+const FindingsTab = lazy(() => import("@/components/workbench/FindingsTab"));
+const QualityScoreTab = lazy(() => import("@/components/workbench/QualityScoreTab"));
+const AIReasoningTab = lazy(() => import("@/components/workbench/AIReasoningTab"));
+const RecommendationsTab = lazy(
+  () => import("@/components/workbench/RecommendationsTab"),
+);
+const VersionsDriftTab = lazy(() => import("@/components/workbench/VersionsDriftTab"));
+
+export type WorkbenchTabId =
+  | "profile"
+  | "findings"
+  | "score"
+  | "ai"
+  | "recommendations"
+  | "versions";
+
+const TABS: Array<{ id: WorkbenchTabId; label: string }> = [
+  { id: "profile", label: "Data & Profile" },
+  { id: "findings", label: "Findings" },
+  { id: "score", label: "Quality Score" },
+  { id: "ai", label: "AI Reasoning" },
+  { id: "recommendations", label: "Recommendations" },
+  { id: "versions", label: "Versions & Drift" },
+];
+
+export default function DatasetWorkbenchPage() {
+  const { datasetId = "" } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const tabParam = searchParams.get("tab") as WorkbenchTabId | null;
+  const activeTab: WorkbenchTabId = TABS.some((t) => t.id === tabParam)
+    ? tabParam!
+    : "profile";
+  const focusedColumn = searchParams.get("column");
+  const focusedFindingId = searchParams.get("finding");
+
+  const datasetQuery = useDataset(datasetId);
+  const versionsQuery = useDatasetVersions(datasetId);
+
+  const versions = versionsQuery.data?.items ?? [];
+  const latestVersion = datasetQuery.data?.current_version ?? versions[0] ?? null;
+  const [selectedVersionId, setSelectedVersionId] = useState<string>("");
+
+  useEffect(() => {
+    setSelectedVersionId("");
+  }, [datasetId]);
+
+  const activeVersionId = selectedVersionId || latestVersion?.id || "";
+  const activeVersion =
+    versions.find((v) => v.id === activeVersionId) ?? latestVersion;
+  const isLatestVersion =
+    !activeVersion || !latestVersion || activeVersion.id === latestVersion.id;
+
+  const profileQuery = useDatasetProfile(datasetId, activeVersionId, isLatestVersion);
+  const findingsQuery = useDatasetFindings(datasetId, 1);
+  const scoreQuery = useDatasetScore(datasetId, activeVersionId, isLatestVersion);
+  const interpretationsQuery = useInterpretations(datasetId);
+  const recommendationsQuery = useRecommendations(datasetId);
+
+  const mutations = useDatasetMutations(datasetId);
+
+  const [pipelineStep, setPipelineStep] = useState<string | null>(null);
+  const [pipelineError, setPipelineError] = useState<unknown>(null);
+  const [copiedSha, setCopiedSha] = useState(false);
+
+  const setTab = (tab: WorkbenchTabId, extra?: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", tab);
+    if (extra) {
+      for (const [k, v] of Object.entries(extra)) {
+        if (v === null) next.delete(k);
+        else next.set(k, v);
+      }
+    }
+    setSearchParams(next);
+  };
+
+  const runFullPipeline = async () => {
+    setPipelineError(null);
+    try {
+      setPipelineStep("1/5 Profiling columns");
+      await mutations.runProfile.mutateAsync();
+      setPipelineStep("2/5 Running anomaly detectors");
+      await mutations.runDetections.mutateAsync();
+      setPipelineStep("3/5 Computing quality score");
+      await mutations.runScore.mutateAsync();
+      setPipelineStep("4/5 Generating AI reasoning");
+      await mutations.runInterpretation.mutateAsync();
+      setPipelineStep("5/5 Building recommendations");
+      await mutations.runRecommendations.mutateAsync();
+    } catch (err) {
+      setPipelineError(err);
+    } finally {
+      setPipelineStep(null);
+    }
+  };
+
+  const copySha = async () => {
+    if (!activeVersion?.content_sha256) return;
+    await navigator.clipboard?.writeText(activeVersion.content_sha256).catch(() => {});
+    setCopiedSha(true);
+    setTimeout(() => setCopiedSha(false), 1500);
+  };
+
+  if (datasetQuery.isLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-8 w-64 rounded-[var(--radius-control)] bg-[var(--bg-raised)]" />
+        <div className="h-32 rounded-[var(--radius-card)] bg-[var(--bg-raised)]" />
+      </div>
+    );
+  }
+
+  if (datasetQuery.isError || !datasetQuery.data) {
+    return (
+      <ErrorBanner
+        error={datasetQuery.error}
+        title="Could not load dataset"
+        onRetry={() => void datasetQuery.refetch()}
+      />
+    );
+  }
+
+  const dataset = datasetQuery.data;
+  const profileReady = Boolean(profileQuery.data) && !isNotReadyConflict(profileQuery.error);
+  const findingsCount = findingsQuery.data?.pagination.total_items ?? 0;
+  const detectionsReady =
+    findingsQuery.isSuccess && (findingsCount > 0 || profileReady);
+  const scoreReady = Boolean(scoreQuery.data) && !isNotReadyConflict(scoreQuery.error);
+  const aiReady = (interpretationsQuery.data?.items.length ?? 0) > 0;
+  const recsCount = recommendationsQuery.data?.pagination.total_items ?? 0;
+  const recsReady = recsCount > 0;
+
+  return (
+    <div className="space-y-5">
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-[var(--text-muted)]">
+        <Link to="/datasets" className="hover:text-[var(--text-primary)]">
+          Datasets
+        </Link>
+        <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+        <span className="font-medium text-[var(--text-primary)] truncate">
+          {dataset.name}
+        </span>
+        {activeVersion && (
+          <>
+            <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span className="font-mono text-[12px] text-[var(--text-secondary)]">
+              v{activeVersion.version_number}
+            </span>
+          </>
+        )}
+      </nav>
+
+      {/* Dataset Workbench Header */}
+      <div className="rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-xs)]">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[24px] font-medium tracking-[-0.015em] text-[var(--text-primary)] leading-tight">
+                {dataset.name}
+              </h1>
+              {activeVersion && <FormatBadge format={activeVersion.format} />}
+              {scoreReady && scoreQuery.data && (
+                <div className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5">
+                  <GradeBadge grade={scoreQuery.data.grade} size="sm" />
+                  <span className="font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
+                    {scoreQuery.data.score.toFixed(1)}/100
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {dataset.description && (
+              <p className="max-w-2xl text-[13px] text-[var(--text-secondary)]">
+                {dataset.description}
+              </p>
+            )}
+
+            {activeVersion && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-[12px] text-[var(--text-secondary)]">
+                <span className="font-mono tabular-nums">
+                  {formatNumber(activeVersion.row_count)} rows
+                </span>
+                <span className="font-mono tabular-nums">
+                  {formatNumber(activeVersion.column_count)} columns
+                </span>
+                <span className="font-mono tabular-nums">
+                  {formatBytes(activeVersion.size_bytes)}
+                </span>
+                <button
+                  type="button"
+                  onClick={copySha}
+                  className="inline-flex items-center gap-1 font-mono text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  title={`Copy full SHA-256: ${activeVersion.content_sha256}`}
+                >
+                  <span>sha256:{shortHash(activeVersion.content_sha256)}</span>
+                  {copiedSha ? (
+                    <Check className="h-3 w-3 text-[var(--status-success)]" />
+                  ) : (
+                    <Copy className="h-3 w-3" />
+                  )}
+                </button>
+                <span className="text-[var(--text-muted)]">
+                  Ingested {formatRelativeTime(activeVersion.created_at)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {versions.length > 0 && (
+              <div className="w-36">
+                <Select value={activeVersionId} onValueChange={setSelectedVersionId}>
+                  <SelectTrigger aria-label="Select dataset version">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {versions.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        v{v.version_number}
+                        {v.id === latestVersion?.id ? " (latest)" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <Button
+              variant="secondary"
+              onClick={() => setTab("versions")}
+              disabled={versions.length < 2}
+              title={
+                versions.length < 2
+                  ? "At least two versions are needed to compare drift"
+                  : "Compare versions"
+              }
+            >
+              <GitCompare className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span>Compare</span>
+            </Button>
+
+            <Button
+              onClick={() => void runFullPipeline()}
+              disabled={Boolean(pipelineStep) || !isLatestVersion}
+              title={
+                !isLatestVersion
+                  ? "Switch to latest version to run analysis pipeline"
+                  : "Run Profile, Detect, Score, Interpret, and Recommend"
+              }
+            >
+              <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>{pipelineStep ?? "Run analysis pipeline"}</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Pipeline readiness strip */}
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3.5 text-[12px]">
+          <span className="mr-1 text-[var(--text-muted)]">Pipeline state:</span>
+          {[
+            { label: "Profiled", ready: profileReady, tab: "profile" as const },
+            { label: "Detected", ready: detectionsReady, tab: "findings" as const },
+            { label: "Scored", ready: scoreReady, tab: "score" as const },
+            { label: "Interpreted", ready: aiReady, tab: "ai" as const },
+            {
+              label: "Recommended",
+              ready: recsReady,
+              tab: "recommendations" as const,
+            },
+          ].map((stage, idx) => (
+            <div key={stage.label} className="inline-flex items-center gap-1.5">
+              {idx > 0 && (
+                <span className="text-[var(--border-strong)]" aria-hidden="true">
+                  /
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setTab(stage.tab)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-[var(--radius-tag)] px-2 py-0.5 font-medium transition-colors cursor-pointer",
+                  stage.ready
+                    ? "bg-[var(--status-success-bg)] text-[var(--status-success)]"
+                    : "bg-[var(--bg-raised)] text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                )}
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    stage.ready ? "bg-[var(--q-green-600)]" : "bg-[var(--q-slate-400)]",
+                  )}
+                />
+                <span>{stage.label}</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {Boolean(pipelineError) && (
+        <ErrorBanner error={pipelineError} title="Pipeline run stopped" />
+      )}
+
+      {/* Kaggle-style horizontal tab strip */}
+      <div
+        role="tablist"
+        aria-label="Dataset workbench views"
+        className="flex items-center gap-1 overflow-x-auto border-b border-[var(--border-hairline)]"
+      >
+        {TABS.map((tab) => {
+          const isActive = activeTab === tab.id;
+          const count =
+            tab.id === "findings" && findingsCount > 0
+              ? findingsCount
+              : tab.id === "recommendations" && recsCount > 0
+                ? recsCount
+                : tab.id === "versions" && versions.length > 0
+                  ? versions.length
+                  : null;
+
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setTab(tab.id, { column: null, finding: null })}
+              className={cn(
+                "relative inline-flex items-center gap-2 px-3.5 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer",
+                isActive
+                  ? "text-[var(--accent-primary)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+              )}
+            >
+              {tab.id === "ai" && (
+                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+              )}
+              <span>{tab.label}</span>
+              {count !== null && (
+                <span
+                  className={cn(
+                    "rounded-[var(--radius-tag)] px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums",
+                    isActive
+                      ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)]"
+                      : "bg-[var(--bg-raised)] text-[var(--text-muted)]",
+                  )}
+                >
+                  {count}
+                </span>
+              )}
+              {isActive && (
+                <motion.span
+                  layoutId="workbench-tab-underline"
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent-primary)]"
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Content */}
+      <Suspense
+        fallback={
+          <div className="h-64 rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-[13px] text-[var(--text-muted)]">
+            Loading view...
+          </div>
+        }
+      >
+        {activeTab === "profile" && (
+          <ProfileTab
+            datasetId={datasetId}
+            version={activeVersion}
+            isLatestVersion={isLatestVersion}
+            profile={profileQuery.data}
+            profileLoading={profileQuery.isLoading}
+            profileError={profileQuery.error}
+            findings={findingsQuery.data?.items ?? []}
+            initialColumn={focusedColumn}
+            onRunProfile={() => mutations.runProfile.mutate()}
+            isRunningProfile={mutations.runProfile.isPending}
+            runProfileError={mutations.runProfile.error}
+            onOpenFindingsForColumn={(colName) =>
+              setTab("findings", { column: colName, finding: null })
+            }
+          />
+        )}
+
+        {activeTab === "findings" && (
+          <FindingsTab
+            datasetId={datasetId}
+            isLatestVersion={isLatestVersion}
+            profileReady={profileReady}
+            initialColumnFilter={focusedColumn}
+            initialFindingId={focusedFindingId}
+            onInspectColumn={(colName) =>
+              setTab("profile", { column: colName, finding: null })
+            }
+          />
+        )}
+
+        {activeTab === "score" && (
+          <QualityScoreTab
+            datasetId={datasetId}
+            versionId={activeVersionId}
+            isLatestVersion={isLatestVersion}
+            detectionsReady={detectionsReady}
+          />
+        )}
+
+        {activeTab === "ai" && (
+          <AIReasoningTab
+            datasetId={datasetId}
+            detectionsReady={detectionsReady}
+            findings={findingsQuery.data?.items ?? []}
+            onInspectFinding={(findingId) =>
+              setTab("findings", { finding: findingId, column: null })
+            }
+          />
+        )}
+
+        {activeTab === "recommendations" && (
+          <RecommendationsTab
+            datasetId={datasetId}
+            detectionsReady={detectionsReady}
+            onInspectFinding={(findingId) =>
+              setTab("findings", { finding: findingId, column: null })
+            }
+          />
+        )}
+
+        {activeTab === "versions" && <VersionsDriftTab datasetId={datasetId} />}
+      </Suspense>
+    </div>
+  );
+}
