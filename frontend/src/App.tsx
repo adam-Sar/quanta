@@ -1,50 +1,81 @@
-import { Routes, Route, Navigate } from "react-router-dom";
-
+import { lazy, Suspense } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+} from "react-router-dom";
+import { RouteErrorBoundary } from "@/components/common/RouteErrorBoundary";
 import { AppShell } from "@/components/layout/AppShell";
-import { OverviewPage } from "@/pages/OverviewPage";
-import { DatasetsPage } from "@/pages/DatasetsPage";
-import { DatasetUploadPage } from "@/pages/DatasetUploadPage";
-import { DatasetDetailPage } from "@/pages/DatasetDetailPage";
-import { DatasetOverviewTab } from "@/pages/tabs/DatasetOverviewTab";
-import { DatasetProfileTab } from "@/pages/tabs/DatasetProfileTab";
-import { DatasetFindingsTab } from "@/pages/tabs/DatasetFindingsTab";
-import { DatasetQualityTab } from "@/pages/tabs/DatasetQualityTab";
-import { DatasetRecommendationsTab } from "@/pages/tabs/DatasetRecommendationsTab";
-import { DatasetHistoryTab } from "@/pages/tabs/DatasetHistoryTab";
-import { JobsPage } from "@/pages/JobsPage";
-import { QualityPage } from "@/pages/QualityPage";
-import { FindingsPage } from "@/pages/FindingsPage";
-import { RecommendationsPage } from "@/pages/RecommendationsPage";
-import { AIPage } from "@/pages/AIPage";
-import { HistoryPage } from "@/pages/HistoryPage";
-import { LineagePage } from "@/pages/LineagePage";
-import { LimitsPage } from "@/pages/LimitsPage";
+
+const DatasetsCatalogPage = lazy(() => import("@/pages/DatasetsCatalogPage"));
+const DatasetWorkbenchPage = lazy(() => import("@/pages/DatasetWorkbenchPage"));
+const JobsPage = lazy(() => import("@/pages/JobsPage"));
+const SystemOpsPage = lazy(() => import("@/pages/SystemOpsPage"));
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 15_000,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+function PageLoader() {
+  return (
+    <div className="rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-[13px] text-[var(--text-muted)]">
+      Loading workspace...
+    </div>
+  );
+}
 
 export default function App() {
   return (
-    <Routes>
-      <Route element={<AppShell />}>
-        <Route path="/" element={<OverviewPage />} />
-        <Route path="/datasets" element={<DatasetsPage />} />
-        <Route path="/datasets/new" element={<DatasetUploadPage />} />
-        <Route path="/datasets/:datasetId" element={<DatasetDetailPage />}>
-          <Route index element={<DatasetOverviewTab />} />
-          <Route path="profile" element={<DatasetProfileTab />} />
-          <Route path="findings" element={<DatasetFindingsTab />} />
-          <Route path="quality" element={<DatasetQualityTab />} />
-          <Route path="recommendations" element={<DatasetRecommendationsTab />} />
-          <Route path="history" element={<DatasetHistoryTab />} />
-        </Route>
-        <Route path="/jobs" element={<JobsPage />} />
-        <Route path="/quality" element={<QualityPage />} />
-        <Route path="/findings" element={<FindingsPage />} />
-        <Route path="/recommendations" element={<RecommendationsPage />} />
-        <Route path="/ai" element={<AIPage />} />
-        <Route path="/history" element={<HistoryPage />} />
-        <Route path="/lineage" element={<LineagePage />} />
-        <Route path="/limits" element={<LimitsPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <RouteErrorBoundary>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/" element={<Navigate to="/datasets" replace />} />
+              <Route
+                path="/datasets"
+                element={
+                  <Suspense fallback={<PageLoader />}>
+                    <DatasetsCatalogPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/datasets/:datasetId"
+                element={
+                  <Suspense fallback={<PageLoader />}>
+                    <DatasetWorkbenchPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/jobs"
+                element={
+                  <Suspense fallback={<PageLoader />}>
+                    <JobsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/system"
+                element={
+                  <Suspense fallback={<PageLoader />}>
+                    <SystemOpsPage />
+                  </Suspense>
+                }
+              />
+              <Route path="*" element={<Navigate to="/datasets" replace />} />
+            </Route>
+          </Routes>
+        </RouteErrorBoundary>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }

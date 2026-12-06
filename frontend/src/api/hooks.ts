@@ -1,0 +1,330 @@
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryOptions,
+} from "@tanstack/react-query";
+import { QuantaApiError } from "./client";
+import {
+  aiApi,
+  datasetsApi,
+  findingsApi,
+  historyApi,
+  jobsApi,
+  opsApi,
+  profilesApi,
+  recommendationsApi,
+  scoresApi,
+} from "./endpoints";
+import type {
+  DatasetProfileResponse,
+  HistoryComparisonRequest,
+  JobCreateRequest,
+  JobResponse,
+  QualityScoreResponse,
+} from "./types";
+
+export const queryKeys = {
+  readiness: ["ops", "readiness"] as const,
+  limits: ["ops", "limits"] as const,
+  metrics: ["ops", "metrics"] as const,
+  datasets: (page: number, pageSize: number) => ["datasets", page, pageSize] as const,
+  dataset: (id: string) => ["dataset", id] as const,
+  versions: (id: string) => ["dataset", id, "versions"] as const,
+  profile: (id: string, versionId?: string) =>
+    ["dataset", id, "profile", versionId ?? "latest"] as const,
+  profiles: (id: string) => ["dataset", id, "profiles"] as const,
+  findings: (id: string, page: number) => ["dataset", id, "findings", page] as const,
+  score: (id: string, versionId?: string) =>
+    ["dataset", id, "score", versionId ?? "latest"] as const,
+  scores: (id: string) => ["dataset", id, "scores"] as const,
+  comparisons: (id: string) => ["dataset", id, "comparisons"] as const,
+  lineage: (id: string) => ["dataset", id, "lineage"] as const,
+  interpretations: (id: string) => ["dataset", id, "interpretations"] as const,
+  recommendations: (id: string) => ["dataset", id, "recommendations"] as const,
+  validations: (id: string, recId: string) =>
+    ["dataset", id, "recommendations", recId, "validations"] as const,
+  jobs: (id: string) => ["dataset", id, "jobs"] as const,
+  job: (jobId: string) => ["job", jobId] as const,
+};
+
+function retryUnlessMissingOrConflict(failureCount: number, error: unknown): boolean {
+  if (error instanceof QuantaApiError && [400, 404, 409, 413, 415, 422].includes(error.status)) {
+    return false;
+  }
+  return failureCount < 1;
+}
+
+export function isNotReadyConflict(error: unknown): boolean {
+  return error instanceof QuantaApiError && error.status === 409;
+}
+
+export function useReadiness() {
+  return useQuery({
+    queryKey: queryKeys.readiness,
+    queryFn: opsApi.getReadiness,
+    refetchInterval: 30_000,
+    retry: false,
+  });
+}
+
+export function useLimits() {
+  return useQuery({
+    queryKey: queryKeys.limits,
+    queryFn: opsApi.getLimits,
+    staleTime: 60_000,
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useMetrics() {
+  return useQuery({
+    queryKey: queryKeys.metrics,
+    queryFn: opsApi.getMetrics,
+    refetchInterval: 10_000,
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useDatasets(page = 1, pageSize = 50) {
+  return useQuery({
+    queryKey: queryKeys.datasets(page, pageSize),
+    queryFn: () => datasetsApi.list(page, pageSize),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useDataset(datasetId: string) {
+  return useQuery({
+    queryKey: queryKeys.dataset(datasetId),
+    queryFn: () => datasetsApi.get(datasetId),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useDatasetVersions(datasetId: string) {
+  return useQuery({
+    queryKey: queryKeys.versions(datasetId),
+    queryFn: () => datasetsApi.listVersions(datasetId, 1, 100),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useDatasetProfile(
+  datasetId: string,
+  versionId?: string,
+  isLatest = true,
+) {
+  return useQuery<DatasetProfileResponse>({
+    queryKey: queryKeys.profile(datasetId, isLatest ? undefined : versionId),
+    queryFn: () =>
+      !isLatest && versionId
+        ? profilesApi.getForVersion(datasetId, versionId)
+        : profilesApi.getLatest(datasetId),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useDatasetFindings(datasetId: string, page = 1) {
+  return useQuery({
+    queryKey: queryKeys.findings(datasetId, page),
+    queryFn: () => findingsApi.list(datasetId, page, 200),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useDatasetScore(
+  datasetId: string,
+  versionId?: string,
+  isLatest = true,
+) {
+  return useQuery<QualityScoreResponse>({
+    queryKey: queryKeys.score(datasetId, isLatest ? undefined : versionId),
+    queryFn: () =>
+      !isLatest && versionId
+        ? scoresApi.getForVersion(datasetId, versionId)
+        : scoresApi.getLatest(datasetId),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useScoreHistory(datasetId: string) {
+  return useQuery({
+    queryKey: queryKeys.scores(datasetId),
+    queryFn: () => scoresApi.listRuns(datasetId, 1, 50),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useDatasetLineage(datasetId: string) {
+  return useQuery({
+    queryKey: queryKeys.lineage(datasetId),
+    queryFn: () => historyApi.getLineage(datasetId),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useDatasetComparisons(datasetId: string) {
+  return useQuery({
+    queryKey: queryKeys.comparisons(datasetId),
+    queryFn: () => historyApi.listComparisons(datasetId, 1, 50),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useInterpretations(datasetId: string) {
+  return useQuery({
+    queryKey: queryKeys.interpretations(datasetId),
+    queryFn: () => aiApi.list(datasetId, 1, 20),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useRecommendations(datasetId: string) {
+  return useQuery({
+    queryKey: queryKeys.recommendations(datasetId),
+    queryFn: () => recommendationsApi.list(datasetId, 1, 50),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useRecommendationValidations(
+  datasetId: string,
+  recommendationId: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.validations(datasetId, recommendationId),
+    queryFn: () =>
+      recommendationsApi.listValidations(datasetId, recommendationId, 1, 20),
+    enabled: Boolean(datasetId && recommendationId && enabled),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useDatasetJobs(datasetId: string) {
+  return useQuery({
+    queryKey: queryKeys.jobs(datasetId),
+    queryFn: () => jobsApi.listForDataset(datasetId, 1, 50),
+    enabled: Boolean(datasetId),
+    retry: retryUnlessMissingOrConflict,
+  });
+}
+
+export function useJobPolling(
+  jobId: string | null,
+  options?: Omit<UseQueryOptions<JobResponse>, "queryKey" | "queryFn">,
+) {
+  return useQuery<JobResponse>({
+    queryKey: queryKeys.job(jobId ?? ""),
+    queryFn: () => jobsApi.get(jobId!),
+    enabled: Boolean(jobId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      if (!status || status === "succeeded" || status === "failed") {
+        return false;
+      }
+      const attempt = query.state.dataUpdateCount;
+      return Math.min(500 * 2 ** Math.min(attempt, 4), 5000);
+    },
+    ...options,
+  });
+}
+
+export function useDatasetMutations(datasetId: string) {
+  const qc = useQueryClient();
+
+  const invalidateWorkbench = () => {
+    void qc.invalidateQueries({ queryKey: ["dataset", datasetId] });
+  };
+
+  const runProfile = useMutation({
+    mutationFn: () => profilesApi.run(datasetId),
+    onSuccess: invalidateWorkbench,
+  });
+
+  const runDetections = useMutation({
+    mutationFn: () => findingsApi.run(datasetId),
+    onSuccess: invalidateWorkbench,
+  });
+
+  const runScore = useMutation({
+    mutationFn: () => scoresApi.run(datasetId),
+    onSuccess: invalidateWorkbench,
+  });
+
+  const runInterpretation = useMutation({
+    mutationFn: () => aiApi.run(datasetId),
+    onSuccess: invalidateWorkbench,
+  });
+
+  const runRecommendations = useMutation({
+    mutationFn: () => recommendationsApi.run(datasetId),
+    onSuccess: invalidateWorkbench,
+  });
+
+  const validateRecommendation = useMutation({
+    mutationFn: (recommendationId: string) =>
+      recommendationsApi.validate(datasetId, recommendationId),
+    onSuccess: (createdValidation, recommendationId) => {
+      qc.setQueryData(
+        queryKeys.validations(datasetId, recommendationId),
+        (prev: { items: unknown[]; pagination: Record<string, number> } | undefined) => {
+          if (!prev) {
+            return {
+              items: [createdValidation],
+              pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1 },
+            };
+          }
+          return {
+            ...prev,
+            items: [createdValidation, ...prev.items],
+            pagination: {
+              ...prev.pagination,
+              total_items: (prev.pagination.total_items ?? prev.items.length) + 1,
+            },
+          };
+        },
+      );
+      void qc.invalidateQueries({
+        queryKey: queryKeys.validations(datasetId, recommendationId),
+      });
+      void qc.invalidateQueries({ queryKey: queryKeys.jobs(datasetId) });
+    },
+  });
+
+  const createComparison = useMutation({
+    mutationFn: (payload: HistoryComparisonRequest) =>
+      historyApi.compare(datasetId, payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.comparisons(datasetId) });
+    },
+  });
+
+  const createJob = useMutation({
+    mutationFn: (payload: JobCreateRequest) => jobsApi.create(datasetId, payload),
+    onSuccess: invalidateWorkbench,
+  });
+
+  return {
+    runProfile,
+    runDetections,
+    runScore,
+    runInterpretation,
+    runRecommendations,
+    validateRecommendation,
+    createComparison,
+    createJob,
+    invalidateWorkbench,
+  };
+}

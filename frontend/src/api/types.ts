@@ -1,0 +1,519 @@
+/**
+ * Public API contracts matching backend/app/schemas/*.py (Tasks 1-11).
+ */
+
+export interface Pagination {
+  page: number;
+  page_size: number;
+  total_items: number;
+  total_pages: number;
+}
+
+export interface ApiErrorDetail {
+  code: string;
+  message: string;
+  details: Record<string, unknown> | unknown[] | null;
+  request_id: string;
+}
+
+export interface ApiErrorEnvelope {
+  error: ApiErrorDetail;
+}
+
+/* Health & Ops */
+export interface HealthResponse {
+  status: string;
+  service: string;
+  version: string;
+  environment: string;
+  timestamp: string;
+}
+
+export interface ReadinessResponse {
+  status: string;
+  checks: {
+    database: string;
+  };
+  timestamp: string;
+}
+
+export interface LimitsPayload {
+  rate_limit_capacity: number;
+  rate_limit_window_seconds: number;
+  max_request_bytes: number;
+  max_upload_size_bytes: number;
+  request_budget_ms: number;
+  metrics_buffer_capacity: number;
+}
+
+export interface MetricObservation {
+  method: string;
+  path: string;
+  status_code: number;
+  duration_ms: number;
+  observed_at: number;
+  request_id: string | null;
+}
+
+export interface MetricsSummary {
+  total_requests: number;
+  average_ms: number;
+  min_ms: number;
+  max_ms: number;
+  by_status: Record<string, number>;
+  by_path: Record<string, number>;
+}
+
+export interface MetricsPayload {
+  capacity: number;
+  size: number;
+  summary: MetricsSummary;
+  recent: MetricObservation[];
+}
+
+/* Datasets (Task 2) */
+export type DatasetFormat = "csv" | "parquet";
+export type DatasetVersionStatus = string;
+export type LogicalDataType =
+  | "integer"
+  | "float"
+  | "string"
+  | "boolean"
+  | "date"
+  | "datetime"
+  | "unknown"
+  | string;
+
+export interface DatasetColumnResponse {
+  name: string;
+  ordinal_position: number;
+  physical_type: string;
+  logical_type: LogicalDataType;
+  nullable: boolean | null;
+}
+
+export interface DatasetVersionResponse {
+  id: string;
+  version_number: number;
+  format: DatasetFormat;
+  status: DatasetVersionStatus;
+  original_filename: string;
+  media_type: string | null;
+  size_bytes: number;
+  row_count: number;
+  column_count: number;
+  content_sha256: string;
+  created_at: string;
+  columns: DatasetColumnResponse[];
+}
+
+export interface DatasetResponse {
+  id: string;
+  name: string;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+  current_version: DatasetVersionResponse | null;
+}
+
+export interface DatasetListResponse {
+  items: DatasetResponse[];
+  pagination: Pagination;
+}
+
+export interface DatasetVersionListResponse {
+  items: DatasetVersionResponse[];
+  pagination: Pagination;
+}
+
+/* Profiles (Task 3) */
+export type ColumnSamplingFlag = "full" | "sampled";
+
+export interface TopValueResponse {
+  value: string;
+  count: number;
+  frequency: number;
+}
+
+export interface NumericMetricsResponse {
+  min: number | null;
+  max: number | null;
+  mean: number | null;
+  median: number | null;
+  std: number | null;
+  sum: number | null;
+}
+
+export interface TemporalMetricsResponse {
+  min: string | null;
+  max: string | null;
+}
+
+export interface StringLengthMetricsResponse {
+  min: number | null;
+  max: number | null;
+  mean: number | null;
+}
+
+export interface ColumnProfileMetricsResponse {
+  physical_type: string;
+  sample_size: number;
+  non_null_count: number;
+  null_count: number;
+  null_rate: number;
+  distinct_count: number;
+  distinct_rate: number;
+  top_values: TopValueResponse[];
+  numeric: NumericMetricsResponse;
+  temporal: TemporalMetricsResponse;
+  string_length: StringLengthMetricsResponse;
+}
+
+export interface ColumnProfileResponse {
+  name: string;
+  ordinal_position: number;
+  metrics: ColumnProfileMetricsResponse;
+}
+
+export interface DatasetProfileResponse {
+  profile_id: string;
+  dataset_id: string;
+  dataset_version_id: string;
+  sample_size: number;
+  sampled: ColumnSamplingFlag;
+  started_at: string;
+  completed_at: string;
+  duration_ms: number;
+  columns: ColumnProfileResponse[];
+}
+
+export interface DatasetProfileListResponse {
+  items: DatasetProfileResponse[];
+  pagination: Pagination;
+}
+
+/* Findings (Task 4) */
+export type FindingKind =
+  | "missingness"
+  | "duplicates"
+  | "invalid_values"
+  | "outlier"
+  | "cardinality";
+
+export type FindingSeverity = "info" | "low" | "medium" | "high" | "critical";
+
+export interface FindingResponse {
+  finding_id: string;
+  dataset_id: string;
+  dataset_version_id: string;
+  profile_id: string;
+  kind: FindingKind;
+  severity: FindingSeverity;
+  column_name: string | null;
+  metric: string;
+  value: number;
+  threshold: number;
+  description: string;
+  details: Record<string, unknown>;
+}
+
+export interface FindingListResponse {
+  items: FindingResponse[];
+  pagination: Pagination;
+}
+
+export interface DetectionRunResponse {
+  dataset_id: string;
+  profile_id: string;
+  finding_count: number;
+  findings: FindingResponse[];
+}
+
+/* Quality Scores (Task 5) */
+export type QualityGrade = "A" | "B" | "C" | "D" | "F";
+
+export interface ScoreComponentBucket {
+  count: number;
+  penalty_total: number;
+  penalty_normalized: number;
+}
+
+export interface PerFindingScore {
+  kind: FindingKind;
+  severity: FindingSeverity;
+  column_name: string | null;
+  metric: string;
+  value: number;
+  threshold: number;
+  detection_confidence: number;
+  data_error_confidence: number;
+  penalty: number;
+}
+
+export interface ScoreComponents {
+  by_kind: Record<string, ScoreComponentBucket>;
+  by_severity: Record<string, ScoreComponentBucket>;
+  by_column: Record<string, ScoreComponentBucket>;
+  overall_penalty_total: number;
+  overall_penalty_normalized: number;
+  column_count: number;
+  per_finding: PerFindingScore[];
+}
+
+export interface QualityScoreResponse {
+  score_id: string;
+  dataset_id: string;
+  dataset_version_id: string;
+  profile_id: string;
+  finding_count: number;
+  score: number;
+  grade: QualityGrade;
+  formula_version: string;
+  components: ScoreComponents;
+  created_at: string;
+}
+
+export interface QualityScoreListResponse {
+  items: QualityScoreResponse[];
+  pagination: Pagination;
+}
+
+/* History & Lineage (Task 6) */
+export type SchemaChangeType = "added" | "removed" | "type_changed";
+
+export interface ColumnDiffResponse {
+  name: string;
+  change: SchemaChangeType;
+  base_physical_type: string | null;
+  target_physical_type: string | null;
+  base_logical_type: string | null;
+  target_logical_type: string | null;
+}
+
+export interface SchemaDiffResponse {
+  added: string[];
+  removed: string[];
+  type_changes: ColumnDiffResponse[];
+}
+
+export interface NumericDriftResponse {
+  column: string;
+  metric: "mean" | "median" | "std" | "min" | "max";
+  base_value: number | null;
+  target_value: number | null;
+  absolute_change: number | null;
+  relative_change: number | null;
+}
+
+export interface CategoricalDriftResponse {
+  column: string;
+  metric: "psi";
+  psi: number;
+  base_top_values: Array<{ value: string; count?: number; frequency?: number }>;
+  target_top_values: Array<{ value: string; count?: number; frequency?: number }>;
+}
+
+export interface DistributionDriftResponse {
+  numeric: NumericDriftResponse[];
+  categorical: CategoricalDriftResponse[];
+}
+
+export interface ScoreDriftResponse {
+  base_score: number | null;
+  target_score: number | null;
+  delta: number | null;
+  absolute_delta: number | null;
+  base_grade: string | null;
+  target_grade: string | null;
+  grade_changed: boolean;
+}
+
+export interface HistoryComparisonRequest {
+  base_version_id: string;
+  target_version_id: string;
+}
+
+export interface HistoryComparisonResponse {
+  comparison_id: string;
+  dataset_id: string;
+  base_version_id: string;
+  target_version_id: string;
+  formula_version: string;
+  schema_diff: SchemaDiffResponse;
+  distribution_drift: DistributionDriftResponse;
+  score_drift: ScoreDriftResponse;
+  created_at: string;
+}
+
+export interface HistoryComparisonListResponse {
+  items: HistoryComparisonResponse[];
+  pagination: Pagination;
+}
+
+export interface LineageEdgeResponse {
+  dataset_id: string;
+  from_version_id: string;
+  from_version_number: number;
+  from_created_at: string;
+  to_version_id: string;
+  to_version_number: number;
+  to_created_at: string;
+}
+
+export interface LineageResponse {
+  dataset_id: string;
+  edges: LineageEdgeResponse[];
+}
+
+/* AI Interpretations (Task 7) */
+export type HypothesisCategoryLiteral =
+  | "schema_drift"
+  | "data_quality"
+  | "pipeline"
+  | "upstream_source"
+  | "other";
+
+export interface HypothesisResponse {
+  category: HypothesisCategoryLiteral;
+  summary: string;
+  affected_columns: string[];
+  supporting_finding_ids: string[];
+  confidence: number;
+}
+
+export interface AIInterpretationResponse {
+  interpretation_id: string;
+  dataset_id: string;
+  profile_id: string;
+  provider_name: string;
+  model_name: string;
+  formula_version: string;
+  summary: string;
+  overall_confidence: number;
+  input_finding_ids: string[];
+  hypotheses: HypothesisResponse[];
+  created_at: string;
+}
+
+export interface AIInterpretationListResponse {
+  items: AIInterpretationResponse[];
+  pagination: Pagination;
+}
+
+/* Recommendations (Task 8) */
+export type RecommendationKindLiteral =
+  | "data_quality_fix"
+  | "duplicate_removal"
+  | "outlier_treatment"
+  | "schema_normalization"
+  | "cardinality_reduction"
+  | "missingness_treatment"
+  | "pipeline_review";
+
+export type OperationKindLiteral =
+  | "impute_missing"
+  | "drop_column"
+  | "drop_duplicates"
+  | "cap_outliers"
+  | "cast_type"
+  | "group_rare_categorical"
+  | "review";
+
+export interface RecommendationOperationResponse {
+  kind: OperationKindLiteral;
+  params: Record<string, unknown>;
+  preview_only: boolean;
+}
+
+export interface RecommendationResponse {
+  recommendation_id: string;
+  dataset_id: string;
+  profile_id: string;
+  kind: RecommendationKindLiteral;
+  severity: FindingSeverity;
+  title: string;
+  rationale: string;
+  affected_columns: string[];
+  supporting_finding_ids: string[];
+  confidence: number;
+  priority: number;
+  operation: RecommendationOperationResponse | null;
+  formula_version: string;
+  components: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface RecommendationListResponse {
+  items: RecommendationResponse[];
+  pagination: Pagination;
+}
+
+/* Validations (Task 9) */
+export type ValidationStatusLiteral = "valid" | "warning" | "invalid";
+
+export interface ValidationImpactResponse {
+  affected_rows: number | null;
+  affected_columns: string[];
+  summary: string;
+  unexpected_side_effects: string[];
+}
+
+export interface ValidationResponse {
+  validation_id: string;
+  dataset_id: string;
+  dataset_version_id: string;
+  profile_id: string;
+  recommendation_id: string;
+  operation_kind: string;
+  status: ValidationStatusLiteral;
+  title: string;
+  rationale: string;
+  impact: ValidationImpactResponse;
+  components: Record<string, unknown>;
+  formula_version: string;
+  created_at: string;
+}
+
+export interface ValidationListResponse {
+  items: ValidationResponse[];
+  pagination: Pagination;
+}
+
+/* Jobs (Task 10) */
+export type JobKindLiteral =
+  | "profile"
+  | "detect"
+  | "score"
+  | "history"
+  | "recommendations"
+  | "validations";
+
+export type JobStatusLiteral = "pending" | "running" | "succeeded" | "failed";
+
+export interface JobCreateRequest {
+  kind: JobKindLiteral;
+  profile_id?: string | null;
+  title?: string | null;
+  parameters?: Record<string, unknown>;
+}
+
+export interface JobResponse {
+  job_id: string;
+  dataset_id: string;
+  profile_id: string | null;
+  kind: JobKindLiteral;
+  status: JobStatusLiteral;
+  title: string;
+  parameters: Record<string, unknown>;
+  result: Record<string, unknown>;
+  error: Record<string, unknown>;
+  formula_version: string;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface JobListResponse {
+  items: JobResponse[];
+  pagination: Pagination;
+}
