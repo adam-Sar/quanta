@@ -16,6 +16,7 @@ from app.db.base import Base
 from app.db.models.dataset import Dataset, DatasetColumn, DatasetVersion
 from app.db.models.finding import Finding
 from app.db.models.profile import DatasetProfile
+from app.db.models.user import User
 from app.db.models.quality_score import QualityScore
 from app.db.repositories.findings import FindingRepository
 from app.db.repositories.quality_scores import QualityScoreRepository
@@ -74,7 +75,12 @@ def _seed_dataset_and_profile(
 ) -> tuple[UUID, UUID, UUID]:
     """Insert a dataset, version, profile, and a configurable set of findings."""
 
-    dataset = Dataset(name="people", description=None)
+    owner = session.query(User).filter(User.email == "owner@example.com").first()
+    if owner is None:
+        owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+        session.add(owner)
+        session.flush()
+    dataset = Dataset(name="people", description=None, owner_id=owner.id)
     session.add(dataset)
     session.flush()
     version = DatasetVersion(
@@ -180,7 +186,10 @@ def test_score_latest_without_profile_raises_conflict(
     session: Session,
 ) -> None:
     # Insert dataset/version but no profile, so no findings exist either.
-    dataset = Dataset(name="empty")
+    owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+    session.add(owner)
+    session.flush()
+    dataset = Dataset(name="empty", owner_id=owner.id)
     session.add(dataset)
     session.flush()
     session.add(

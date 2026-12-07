@@ -10,8 +10,9 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.dependencies import get_dataset_service
+from app.api.dependencies import get_current_user, get_dataset_service
 from app.db.base import Base
+from app.db.models.user import User
 from app.db.repositories.datasets import DatasetRepository
 from app.db.session import get_db
 from app.ingestion.readers import (
@@ -43,6 +44,11 @@ def dataset_environment(
     """Wire SQLite-backed in-memory dependencies for the dataset service tests."""
 
     _, factory = _create_sqlite_engine()
+    with factory() as seed_session:
+        owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+        seed_session.add(owner)
+        seed_session.commit()
+        seed_session.refresh(owner)
     settings = application.state.settings
     storage = LocalFileStorage(settings.storage_path)
 
@@ -72,6 +78,7 @@ def dataset_environment(
 
     application.dependency_overrides[get_db] = _db
     application.dependency_overrides[get_dataset_service] = _service
+    application.dependency_overrides[get_current_user] = lambda: owner
     yield
     application.dependency_overrides.clear()
 
@@ -141,6 +148,7 @@ def test_upload_rejects_empty_file(
 def test_upload_rejects_oversize(
     application: FastAPI,
     client: TestClient,
+    dataset_environment: None,
 ) -> None:
     from app.ingestion.exceptions import UploadTooLargeError
     from app.ingestion.types import StagedUpload

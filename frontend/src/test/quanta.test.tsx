@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { QuantaApiError, requestJson } from "@/api/client";
 import type { DatasetProfileResponse, FindingResponse } from "@/api/types";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
+import AuthPage from "@/pages/AuthPage";
 import FindingsTab from "@/components/workbench/FindingsTab";
 import ProfileTab from "@/components/workbench/ProfileTab";
 import QualityScoreTab from "@/components/workbench/QualityScoreTab";
@@ -58,6 +59,7 @@ describe("Quanta API client & error envelope", () => {
     });
 
     const calledInit = fetchSpy.mock.calls[0]?.[1];
+    expect(calledInit?.credentials).toBe("include");
     const sentHeaders = new Headers(calledInit?.headers);
     expect(sentHeaders.get("X-Request-ID")).toMatch(/^ui-/);
   });
@@ -726,5 +728,75 @@ describe("AgentChatPanel autoPrompt & context binding", () => {
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByText("USD")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Confirm & apply/i })).toBeInTheDocument();
+  });
+});
+
+describe("AuthPage", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("submits login credentials and switches to account creation", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : "";
+      if (url.endsWith("/auth/login")) {
+        return new Response(
+          JSON.stringify({
+            id: "u-1",
+            email: "alice@example.com",
+            name: "Alice",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/auth/register")) {
+        return new Response(
+          JSON.stringify({
+            id: "u-2",
+            email: "bob@example.com",
+            name: "Bob",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 201 },
+        );
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    renderWithQuery(<AuthPage />);
+
+    await user.type(screen.getByLabelText("Email"), "alice@example.com");
+    await user.type(screen.getByLabelText("Password"), "password-123");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/auth/login",
+        expect.objectContaining({
+          method: "POST",
+          credentials: "include",
+        }),
+      );
+    });
+
+    await user.click(screen.getByRole("tab", { name: "Create account" }));
+    await user.type(screen.getByLabelText("Name"), "Bob");
+    await user.clear(screen.getByLabelText("Email"));
+    await user.type(screen.getByLabelText("Email"), "bob@example.com");
+    await user.clear(screen.getByLabelText("Password"));
+    await user.type(screen.getByLabelText("Password"), "password-456");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/auth/register",
+        expect.objectContaining({
+          method: "POST",
+          credentials: "include",
+        }),
+      );
+    });
   });
 });

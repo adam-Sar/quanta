@@ -8,6 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
+from app.api.dependencies import verify_dataset_access
 from app.db.models.validation import Validation
 from app.schemas.common import ErrorResponse
 from app.schemas.datasets import Pagination
@@ -21,7 +22,11 @@ from app.validation.service import (
     validation_to_dict,
 )
 
-router = APIRouter(prefix="/datasets", tags=["validations"])
+router = APIRouter(
+    prefix="/datasets",
+    tags=["validations"],
+    dependencies=[Depends(verify_dataset_access)],
+)
 
 _DEFAULT_PAGE_SIZE = 50
 _MAX_PAGE_SIZE = 200

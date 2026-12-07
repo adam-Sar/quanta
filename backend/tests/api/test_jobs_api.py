@@ -19,11 +19,13 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api.dependencies import (
+    get_current_user,
     get_dataset_service,
     get_job_service,
     get_validation_service,
 )
 from app.db.base import Base
+from app.db.models.user import User
 from app.db.repositories.ai_interpretations import AIInterpretationRepository
 from app.db.repositories.datasets import DatasetRepository
 from app.db.repositories.findings import FindingRepository
@@ -71,6 +73,11 @@ def jobs_environment(
     """Wire SQLite-backed dependencies for the jobs endpoints."""
 
     _, factory = _create_sqlite_engine()
+    with factory() as seed_session:
+        owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+        seed_session.add(owner)
+        seed_session.commit()
+        seed_session.refresh(owner)
     settings = application.state.settings
     storage = LocalFileStorage(settings.storage_path)
 
@@ -179,6 +186,7 @@ def jobs_environment(
     application.dependency_overrides[get_dataset_service] = _dataset_service
     application.dependency_overrides[get_validation_service] = _validation_service
     application.dependency_overrides[get_job_service] = _job_service
+    application.dependency_overrides[get_current_user] = lambda: owner
     yield
     application.dependency_overrides.clear()
 

@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.api.dependencies import get_history_service
+from app.api.dependencies import get_history_service, verify_dataset_access
 from app.db.models.history_comparison import HistoryComparison
 from app.history.service import HistoryService
 from app.schemas.common import ErrorResponse
@@ -27,7 +27,11 @@ from app.schemas.history import (
     ScoreDriftResponse,
 )
 
-router = APIRouter(prefix="/datasets", tags=["history"])
+router = APIRouter(
+    prefix="/datasets",
+    tags=["history"],
+    dependencies=[Depends(verify_dataset_access)],
+)
 
 _DEFAULT_PAGE_SIZE = 50
 _MAX_PAGE_SIZE = 200

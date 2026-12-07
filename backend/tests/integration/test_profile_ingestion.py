@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.config import Settings
 from app.db.base import Base
+from app.db.models.user import User
 from app.db.repositories.datasets import DatasetRepository
 from app.db.repositories.profiles import ProfileRepository
 from app.ingestion.readers import (
@@ -62,8 +63,13 @@ def test_profiling_persists_profile_and_columns(tmp_path: Path) -> None:
         readers=readers,
         settings=settings,
     )
+    owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+    session.add(owner)
+    session.commit()
     upload = UploadFile(file=io.BytesIO(b"id,name\n1,alice\n2,bob\n"), filename="people.csv")  # type: ignore[arg-type]
-    dataset = dataset_service.ingest(upload=upload, name="people", description=None)
+    dataset = dataset_service.ingest(
+        upload=upload, name="people", description=None, owner_id=owner.id
+    )
 
     profiling_service = ProfilingService(
         session=session,

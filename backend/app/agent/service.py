@@ -70,6 +70,7 @@ class AgentService:
     def create_thread(
         self,
         *,
+        owner_id: UUID,
         dataset_id: UUID | None = None,
         dataset_version_id: UUID | None = None,
         focus_recommendation_id: UUID | None = None,
@@ -77,7 +78,9 @@ class AgentService:
     ) -> AgentThread:
         dataset: Dataset | None = None
         if dataset_id is not None:
-            dataset = self.session.get(Dataset, dataset_id)
+            dataset = self.session.scalar(
+                select(Dataset).where(Dataset.id == dataset_id, Dataset.owner_id == owner_id)
+            )
             if dataset is None:
                 raise DatasetNotFoundError(dataset_id)
             if dataset_version_id is None:
@@ -92,8 +95,15 @@ class AgentService:
 
         focus_rec: Recommendation | None = None
         if focus_recommendation_id is not None:
-            focus_rec = self.session.get(Recommendation, focus_recommendation_id)
-            if focus_rec is None:
+            focus_rec = self.session.scalar(
+                select(Recommendation)
+                .join(Dataset, Recommendation.dataset_id == Dataset.id)
+                .where(
+                    Recommendation.id == focus_recommendation_id,
+                    Dataset.owner_id == owner_id,
+                )
+            )
+            if focus_rec is None or (dataset_id is not None and focus_rec.dataset_id != dataset_id):
                 raise RecommendationNotFoundError(focus_recommendation_id)
 
         if not title:
@@ -106,6 +116,7 @@ class AgentService:
 
         provider_name, model_name, _ = self._resolve_model()
         thread = AgentThread(
+            owner_id=owner_id,
             dataset_id=dataset_id,
             dataset_version_id=dataset_version_id,
             focus_recommendation_id=focus_recommendation_id,
@@ -115,16 +126,18 @@ class AgentService:
         )
         self.session.add(thread)
         self.session.commit()
-        return self.get_thread(thread.id)
+        return self.get_thread(thread.id, owner_id=owner_id)
 
     def list_threads(
         self,
         *,
+        owner_id: UUID,
         dataset_id: UUID | None = None,
         limit: int = 50,
     ) -> list[AgentThread]:
         stmt = (
             select(AgentThread)
+            .where(AgentThread.owner_id == owner_id)
             .order_by(AgentThread.updated_at.desc(), AgentThread.id.desc())
             .limit(limit)
         )
@@ -132,10 +145,10 @@ class AgentService:
             stmt = stmt.where(AgentThread.dataset_id == dataset_id)
         return list(self.session.scalars(stmt).all())
 
-    def get_thread(self, thread_id: UUID) -> AgentThread:
+    def get_thread(self, thread_id: UUID, *, owner_id: UUID) -> AgentThread:
         stmt = (
             select(AgentThread)
-            .where(AgentThread.id == thread_id)
+            .where(AgentThread.id == thread_id, AgentThread.owner_id == owner_id)
             .options(selectinload(AgentThread.messages))
             .execution_options(populate_existing=True)
         )
@@ -148,21 +161,35 @@ class AgentService:
         self,
         thread_id: UUID,
         *,
+        owner_id: UUID,
         content: str,
         dataset_id: UUID | None = None,
         dataset_version_id: UUID | None = None,
         focus_recommendation_id: UUID | None = None,
     ) -> tuple[AgentThread, AgentMessage, AgentMessage, list[Recommendation]]:
-        thread = self.get_thread(thread_id)
+        thread = self.get_thread(thread_id, owner_id=owner_id)
 
         if dataset_id is not None and thread.dataset_id != dataset_id:
-            if self.session.get(Dataset, dataset_id) is None:
+            owned_dataset = self.session.scalar(
+                select(Dataset.id).where(Dataset.id == dataset_id, Dataset.owner_id == owner_id)
+            )
+            if owned_dataset is None:
                 raise DatasetNotFoundError(dataset_id)
             thread.dataset_id = dataset_id
             thread.dataset_version_id = dataset_version_id
         if dataset_version_id is not None:
             thread.dataset_version_id = dataset_version_id
         if focus_recommendation_id is not None:
+            owned_rec = self.session.scalar(
+                select(Recommendation.id)
+                .join(Dataset, Recommendation.dataset_id == Dataset.id)
+                .where(
+                    Recommendation.id == focus_recommendation_id,
+                    Dataset.owner_id == owner_id,
+                )
+            )
+            if owned_rec is None:
+                raise RecommendationNotFoundError(focus_recommendation_id)
             thread.focus_recommendation_id = focus_recommendation_id
 
         history_messages = [
@@ -184,6 +211,7 @@ class AgentService:
         acc = AgentRunAccumulator()
         context_summary = build_agent_context_summary(
             self.session,
+            owner_id=owner_id,
             dataset_id=thread.dataset_id,
             version_id=thread.dataset_version_id,
             focus_recommendation_id=thread.focus_recommendation_id,
@@ -191,6 +219,7 @@ class AgentService:
         tools = build_agent_tools(
             session=self.session,
             settings=self.settings,
+            owner_id=owner_id,
             default_dataset_id=thread.dataset_id,
             default_version_id=thread.dataset_version_id,
             focus_recommendation_id=thread.focus_recommendation_id,
@@ -247,12 +276,13 @@ class AgentService:
                     select(Recommendation).where(Recommendation.id.in_(uuids))
                 ).all()
             )
-        refreshed = self.get_thread(thread.id)
+        refreshed = self.get_thread(thread.id, owner_id=owner_id)
         return refreshed, user_msg, assistant_msg, updated_recs
 
     def generate_recommendations_with_agent(
         self,
         *,
+        owner_id: UUID,
         dataset_id: UUID,
         version_id: UUID,
     ) -> list[Recommendation]:
@@ -265,6 +295,7 @@ class AgentService:
         acc = AgentRunAccumulator()
         context_summary = build_agent_context_summary(
             self.session,
+            owner_id=owner_id,
             dataset_id=dataset_id,
             version_id=version_id,
             focus_recommendation_id=None,
@@ -272,6 +303,7 @@ class AgentService:
         tools = build_agent_tools(
             session=self.session,
             settings=self.settings,
+            owner_id=owner_id,
             default_dataset_id=dataset_id,
             default_version_id=version_id,
             focus_recommendation_id=None,

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.api.dependencies import get_scoring_service
+from app.api.dependencies import get_scoring_service, verify_dataset_access
 from app.db.models.quality_score import QualityScore
 from app.schemas.common import ErrorResponse
 from app.schemas.datasets import Pagination
@@ -20,7 +20,11 @@ from app.schemas.scores import (
 )
 from app.scoring.service import ScoringService
 
-router = APIRouter(prefix="/datasets", tags=["scores"])
+router = APIRouter(
+    prefix="/datasets",
+    tags=["scores"],
+    dependencies=[Depends(verify_dataset_access)],
+)
 
 _DEFAULT_PAGE_SIZE = 50
 _MAX_PAGE_SIZE = 200

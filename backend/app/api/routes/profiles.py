@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_profiling_service
+from app.api.dependencies import get_profiling_service, verify_dataset_access
 from app.db.models.profile import DatasetProfile
 from app.db.session import get_db
 from app.profiling.service import ProfilingService, to_api_profile
@@ -25,7 +25,11 @@ from app.schemas.profiles import (
     TopValueResponse,
 )
 
-router = APIRouter(prefix="/datasets", tags=["profiles"])
+router = APIRouter(
+    prefix="/datasets",
+    tags=["profiles"],
+    dependencies=[Depends(verify_dataset_access)],
+)
 
 _DEFAULT_PAGE_SIZE = 50
 _MAX_PAGE_SIZE = 200

@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.config import Settings
 from app.db.base import Base
+from app.db.models.user import User
 from app.db.repositories.datasets import DatasetRepository
 from app.ingestion.readers import (
     CsvMetadataReader,
@@ -58,10 +59,13 @@ def test_dataset_ingestion_persists_immutable_version(tmp_path: Path) -> None:
         readers=readers,
         settings=settings,
     )
+    owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+    session.add(owner)
+    session.commit()
     file_obj = io.BytesIO(b"id,name\n1,a\n")
     upload = UploadFile(file=file_obj, filename="people.csv")  # type: ignore[arg-type]
 
-    dataset = service.ingest(upload=upload, name="people", description=None)
+    dataset = service.ingest(upload=upload, name="people", description=None, owner_id=owner.id)
 
     try:
         rows = session.execute(text("SELECT COUNT(*) FROM dataset_versions")).scalar_one()

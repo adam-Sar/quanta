@@ -7,8 +7,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from fastapi.responses import FileResponse
 
-from app.api.dependencies import get_dataset_service
+from app.api.dependencies import (
+    get_current_user,
+    get_dataset_service,
+    verify_dataset_access,
+)
 from app.db.models.dataset import Dataset, DatasetVersion
+from app.db.models.user import User
 from app.schemas.common import ErrorResponse
 from app.schemas.datasets import (
     DatasetColumnResponse,
@@ -93,6 +98,7 @@ def create_dataset(
     file: Annotated[UploadFile, File(description="CSV or Parquet file to ingest")],
     name: Annotated[str, Form(min_length=1, max_length=255)],
     service: Annotated[DatasetService, Depends(get_dataset_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
     description: Annotated[str | None, Form(max_length=2000)] = None,
 ) -> DatasetResponse:
     """Stream the upload, validate it, and persist the first immutable version."""
@@ -103,6 +109,7 @@ def create_dataset(
         upload=file,
         name=form.name,
         description=form.description,
+        owner_id=current_user.id,
     )
     return _to_dataset_response(dataset)
 
@@ -115,12 +122,17 @@ def create_dataset(
 )
 def list_datasets(
     service: Annotated[DatasetService, Depends(get_dataset_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=_DEFAULT_PAGE_SIZE, ge=1, le=_MAX_PAGE_SIZE),
 ) -> DatasetListResponse:
     """List datasets with paginated versions eager-loaded for response rendering."""
 
-    result: Page[Dataset] = service.list_datasets(page=page, page_size=page_size)
+    result: Page[Dataset] = service.list_datasets(
+        page=page,
+        page_size=page_size,
+        owner_id=current_user.id,
+    )
     return DatasetListResponse(
         items=[_to_dataset_response(dataset) for dataset in result.items],
         pagination=_pagination(page, page_size, result.total_items),
@@ -130,6 +142,7 @@ def list_datasets(
 @router.get(
     "/{dataset_id}",
     response_model=DatasetResponse,
+    dependencies=[Depends(verify_dataset_access)],
     responses={404: {"model": ErrorResponse}},
     summary="Get a dataset",
     operation_id="get_dataset",
@@ -144,6 +157,7 @@ def get_dataset(
 @router.get(
     "/{dataset_id}/versions",
     response_model=DatasetVersionListResponse,
+    dependencies=[Depends(verify_dataset_access)],
     responses={404: {"model": ErrorResponse}},
     summary="List versions of a dataset",
     operation_id="list_dataset_versions",
@@ -164,6 +178,7 @@ def list_dataset_versions(
 @router.get(
     "/{dataset_id}/versions/{version_id}/rows",
     response_model=DatasetRowsPreviewResponse,
+    dependencies=[Depends(verify_dataset_access)],
     responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}},
     summary="Preview paginated rows of a dataset version",
     operation_id="preview_dataset_version_rows",
@@ -193,6 +208,7 @@ def preview_dataset_version_rows(
 
 @router.get(
     "/{dataset_id}/versions/{version_id}/download",
+    dependencies=[Depends(verify_dataset_access)],
     responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}},
     summary="Download stored file for a dataset version",
     operation_id="download_dataset_version",

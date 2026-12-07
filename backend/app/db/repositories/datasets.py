@@ -40,15 +40,24 @@ class DatasetRepository:
         statement = select(Dataset.id).where(Dataset.id == dataset_id).limit(1)
         return self.session.scalar(statement) is not None
 
-    def list_datasets(self, *, offset: int, limit: int) -> "tuple[list[Dataset], int]":
-        total = self.session.scalar(select(func.count()).select_from(Dataset)) or 0
+    def list_datasets(
+        self,
+        *,
+        offset: int,
+        limit: int,
+        owner_id: UUID | None = None,
+    ) -> "tuple[list[Dataset], int]":
+        count_stmt = select(func.count()).select_from(Dataset)
         statement = (
             select(Dataset)
             .options(selectinload(Dataset.versions).selectinload(DatasetVersion.columns))
             .order_by(Dataset.created_at.desc(), Dataset.id.desc())
-            .offset(offset)
-            .limit(limit)
         )
+        if owner_id is not None:
+            count_stmt = count_stmt.where(Dataset.owner_id == owner_id)
+            statement = statement.where(Dataset.owner_id == owner_id)
+        total = self.session.scalar(count_stmt) or 0
+        statement = statement.offset(offset).limit(limit)
         return list(self.session.scalars(statement).unique()), total
 
     def list_dataset_versions(

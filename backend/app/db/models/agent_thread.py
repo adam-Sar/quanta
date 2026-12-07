@@ -24,9 +24,17 @@ class AgentThread(Base):
     """Persistent conversation thread bound optionally to a dataset, version, and recommendation."""
 
     __tablename__ = "agent_threads"
-    __table_args__ = (Index("ix_agent_threads_dataset_updated", "dataset_id", "updated_at"),)
+    __table_args__ = (
+        Index("ix_agent_threads_dataset_updated", "dataset_id", "updated_at"),
+        Index("ix_agent_threads_owner_updated", "owner_id", "updated_at"),
+    )
 
     id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
+    owner_id: Mapped[UUID] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     dataset_id: Mapped[UUID | None] = mapped_column(
         PostgreSQLUUID(as_uuid=True),
         ForeignKey("datasets.id", ondelete="CASCADE"),

@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   ChevronLeft,
   ChevronRight,
   Database,
+  LogOut,
   Menu,
   MessageSquare,
   PlaySquare,
@@ -11,6 +12,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { useAuth, useAuthMutations } from "@/api/hooks";
 import { QuantaLogo } from "@/components/brand/QuantaLogo";
 import { CommandPalette } from "@/components/common/CommandPalette";
 import { UploadDatasetModal } from "@/components/datasets/UploadDatasetModal";
@@ -24,10 +26,18 @@ const NAV_ITEMS = [
 ];
 
 export function AppShell({ children }: { children?: ReactNode }) {
+  const navigate = useNavigate();
+  const { data: user } = useAuth();
+  const { logout } = useAuthMutations();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+
+  const handleLogout = async () => {
+    await logout.mutateAsync();
+    navigate("/login", { replace: true });
+  };
 
   const renderNavContent = (isCollapsed: boolean) => (
     <div className="flex h-full flex-col justify-between">
@@ -175,6 +185,28 @@ export function AppShell({ children }: { children?: ReactNode }) {
               </kbd>
             </button>
           </div>
+
+          {user && (
+            <div className="flex items-center gap-3">
+              <div className="hidden sm:flex flex-col items-end leading-tight">
+                <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                  {user.name}
+                </span>
+                <span className="text-[11px] text-[var(--text-muted)]">{user.email}</span>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleLogout}
+                disabled={logout.isPending}
+                aria-label="Sign out"
+              >
+                <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span className="hidden sm:inline">Sign out</span>
+              </Button>
+            </div>
+          )}
         </header>
 
         <main className="mx-auto w-full max-w-[1560px] flex-1 px-4 py-6 sm:px-6 lg:px-8">

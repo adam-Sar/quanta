@@ -3,6 +3,7 @@ import { QuantaApiError } from "./client";
 import {
   agentApi,
   aiApi,
+  authApi,
   datasetsApi,
   findingsApi,
   historyApi,
@@ -20,6 +21,7 @@ import type {
 } from "./types";
 
 export const queryKeys = {
+  authMe: ["auth", "me"] as const,
   limits: ["ops", "limits"] as const,
   datasets: (page: number, pageSize: number) => ["datasets", page, pageSize] as const,
   dataset: (id: string) => ["dataset", id] as const,
@@ -394,4 +396,55 @@ export function useAgentMutations(datasetId?: string) {
   });
 
   return { createThread, sendMessage };
+}
+
+export function useAuth() {
+  return useQuery({
+    queryKey: queryKeys.authMe,
+    queryFn: () => authApi.me(),
+    retry: (count, error) => {
+      if (error instanceof QuantaApiError && error.status === 401) {
+        return false;
+      }
+      return retryUnlessMissingOrConflict(count, error);
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useAuthMutations() {
+  const qc = useQueryClient();
+
+  const clearWorkspaceCache = () => {
+    qc.removeQueries({
+      predicate: (query) =>
+        query.queryKey[0] !== "auth" && query.queryKey[0] !== "ops",
+    });
+  };
+
+  const login = useMutation({
+    mutationFn: authApi.login,
+    onSuccess: (user) => {
+      clearWorkspaceCache();
+      qc.setQueryData(queryKeys.authMe, user);
+    },
+  });
+
+  const register = useMutation({
+    mutationFn: authApi.register,
+    onSuccess: (user) => {
+      clearWorkspaceCache();
+      qc.setQueryData(queryKeys.authMe, user);
+    },
+  });
+
+  const logout = useMutation({
+    mutationFn: authApi.logout,
+    onSettled: () => {
+      clearWorkspaceCache();
+      qc.setQueryData(queryKeys.authMe, null);
+    },
+  });
+
+  return { login, register, logout };
 }

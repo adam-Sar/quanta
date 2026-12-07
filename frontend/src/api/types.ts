@@ -596,3 +596,26 @@ export interface AgentTurnResponse {
   assistant_message: AgentMessageResponse;
   updated_recommendations: RecommendationResponse[];
 }
+
+/* Authentication */
+export interface AuthUserResponse {
+  id: string;
+  email: string;
+  name: string;
+  created_at: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface RegisterRequest {
+  email: string;
+  name: string;
+  password: string;
+}
+
+export interface LogoutResponse {
+  ok: boolean;
+}

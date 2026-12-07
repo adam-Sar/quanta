@@ -7,8 +7,13 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Query, status
+from sqlalchemy import select
 
+from app.api.dependencies import get_current_user, verify_dataset_access
+from app.db.models.dataset import Dataset
 from app.db.models.job import Job
+from app.db.models.user import User
+from app.jobs.exceptions import JobNotFoundError
 from app.jobs.service import JobService
 from app.jobs.types import JobKind, JobRequest
 from app.schemas.common import ErrorResponse
@@ -63,6 +68,7 @@ def _pagination(page: int, page_size: int, total_items: int) -> Pagination:
     "/{dataset_id}/jobs",
     response_model=JobResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(verify_dataset_access)],
     responses={
         404: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
@@ -98,6 +104,7 @@ def create_dataset_job(
 @router.get(
     "/{dataset_id}/jobs",
     response_model=JobListResponse,
+    dependencies=[Depends(verify_dataset_access)],
     responses={404: {"model": ErrorResponse}},
     summary="List durable analysis jobs for a dataset",
     operation_id="list_dataset_jobs",
@@ -137,6 +144,7 @@ def list_dataset_jobs(
 )
 def get_dataset_job(
     job_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
     service: Annotated[
         JobService,
         Depends(
@@ -149,6 +157,14 @@ def get_dataset_job(
     """Return a single persisted ``Job`` row by id."""
 
     row = service.get_job(job_id)
+    owned = service.session.scalar(
+        select(Dataset.id).where(
+            Dataset.id == row.dataset_id,
+            Dataset.owner_id == current_user.id,
+        )
+    )
+    if owned is None:
+        raise JobNotFoundError(job_id)
     return _to_response(row)
 
 

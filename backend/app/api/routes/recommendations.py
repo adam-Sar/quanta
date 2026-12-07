@@ -14,9 +14,10 @@ from app.agent.service import AgentService
 from app.api.dependencies import (
     get_recommendation_apply_service,
     get_recommendation_service,
+    verify_dataset_access,
 )
 from app.api.routes.datasets import _to_version_response
-from app.db.models.dataset import DatasetVersion
+from app.db.models.dataset import Dataset, DatasetVersion
 from app.db.models.profile import DatasetProfile
 from app.db.models.recommendation import Recommendation
 from app.recommendations.apply import RecommendationApplyService
@@ -31,7 +32,11 @@ from app.schemas.recommendations import (
     RecommendationResponse,
 )
 
-router = APIRouter(prefix="/datasets", tags=["recommendations"])
+router = APIRouter(
+    prefix="/datasets",
+    tags=["recommendations"],
+    dependencies=[Depends(verify_dataset_access)],
+)
 logger = logging.getLogger(__name__)
 
 _DEFAULT_PAGE_SIZE = 50
@@ -100,6 +105,7 @@ def _pagination(page: int, page_size: int, total_items: int) -> Pagination:
 )
 def create_dataset_recommendations(
     dataset_id: UUID,
+    dataset: Annotated[Dataset, Depends(verify_dataset_access)],
     service: Annotated[RecommendationService, Depends(get_recommendation_service)],
 ) -> list[RecommendationResponse]:
     """Run Gemini agentic auditing when configured, else deterministic fallback rules."""
@@ -126,6 +132,7 @@ def create_dataset_recommendations(
             try:
                 agent_svc = AgentService(session=service.session, settings=service.settings)
                 agent_rows = agent_svc.generate_recommendations_with_agent(
+                    owner_id=dataset.owner_id,
                     dataset_id=dataset_id,
                     version_id=latest_version.id,
                 )

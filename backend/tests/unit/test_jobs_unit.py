@@ -21,6 +21,7 @@ from app.db.models.finding import Finding
 from app.db.models.history_comparison import HistoryComparison  # noqa: F401
 from app.db.models.profile import ColumnProfile, DatasetProfile
 from app.db.models.quality_score import QualityScore
+from app.db.models.user import User
 from app.db.models.validation import Validation  # noqa: F401
 from app.db.repositories.ai_interpretations import AIInterpretationRepository
 from app.db.repositories.datasets import DatasetRepository
@@ -118,11 +119,14 @@ def _seed_dataset(
         ),
         settings=settings,
     )
+    owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+    session.add(owner)
+    session.flush()
     upload = UploadFile(  # type: ignore[arg-type]
         file=io.BytesIO(b"id,name\n1,alice\n2,bob\n"),
         filename="people.csv",
     )
-    service.ingest(upload=upload, name="people", description=None)
+    service.ingest(upload=upload, name="people", description=None, owner_id=owner.id)
     session.commit()
     dataset = session.query(Dataset).one()
     version = session.query(DatasetVersion).filter(DatasetVersion.dataset_id == dataset.id).one()

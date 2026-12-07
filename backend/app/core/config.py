@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -126,6 +126,21 @@ class Settings(BaseSettings):
     agent_max_tool_steps: int = Field(default=8, ge=1, le=20)
     redis_url: str | None = Field(default=None, repr=False)
 
+    # Auth settings. Production requires a distinct >=32-char AUTH_SECRET_KEY.
+    auth_secret_key: SecretStr = Field(
+        default="dev-only-quanta-secret-key-change-in-prod-32",
+        repr=False,
+    )
+    auth_session_ttl_seconds: int = Field(default=604_800, ge=300, le=2_592_000)
+    auth_cookie_secure: bool | None = None
+    auth_rate_limit_capacity: int = Field(default=20, ge=1, le=1_000)
+
+    @property
+    def resolved_cookie_secure(self) -> bool:
+        if self.auth_cookie_secure is not None:
+            return self.auth_cookie_secure
+        return self.environment == "production"
+
     @property
     def resolved_llm_provider(self) -> str:
         if self.llm_provider:
@@ -152,6 +167,20 @@ class Settings(BaseSettings):
         if url.drivername != "postgresql+psycopg":
             raise ValueError("DATABASE_URL must use the postgresql+psycopg driver")
         return value
+
+    @model_validator(mode="after")
+    def production_requires_strong_auth_secret(self) -> "Settings":
+        if self.environment == "production":
+            raw = self.auth_secret_key.get_secret_value()
+            if (
+                not raw
+                or raw == "dev-only-quanta-secret-key-change-in-prod-32"
+                or len(raw) < 32
+            ):
+                raise ValueError(
+                    "AUTH_SECRET_KEY must be set to a random >=32-character secret in production"
+                )
+        return self
 
 
 @lru_cache(maxsize=1)

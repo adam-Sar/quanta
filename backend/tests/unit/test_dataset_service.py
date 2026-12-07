@@ -16,6 +16,7 @@ from app.core.config import Settings
 from app.core.exceptions import ApplicationError
 from app.db.base import Base
 from app.db.models.dataset import Dataset
+from app.db.models.user import User
 from app.db.repositories.datasets import DatasetRepository
 from app.ingestion.readers import (
     CsvMetadataReader,
@@ -33,6 +34,13 @@ def _make_session() -> Session:
     engine = create_engine("sqlite+pysqlite:///:memory:", future=True)
     Base.metadata.create_all(engine)
     return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)()
+
+
+def _seed_owner(session: Session) -> User:
+    owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+    session.add(owner)
+    session.flush()
+    return owner
 
 
 def _settings(tmp_path: Path) -> Settings:
@@ -71,12 +79,15 @@ def _upload(payload: bytes, filename: str) -> UploadFile:
 
 def test_ingest_creates_dataset_with_immutable_first_version(tmp_path: Path) -> None:
     session = _make_session()
+    owner = _seed_owner(session)
     settings = _settings(tmp_path)
     service = _service(session, settings)
     payload = b"id,name\n1,alice\n2,bob\n"
     upload = _upload(payload, "people.csv")
 
-    dataset = service.ingest(upload=upload, name="people", description="real description")
+    dataset = service.ingest(
+        upload=upload, name="people", description="real description", owner_id=owner.id
+    )
 
     assert dataset.id is not None
     assert dataset.name == "people"
@@ -102,6 +113,7 @@ def test_ingest_creates_dataset_with_immutable_first_version(tmp_path: Path) -> 
 
 def test_ingest_persists_parquet_version(tmp_path: Path) -> None:
     session = _make_session()
+    owner = _seed_owner(session)
     settings = _settings(tmp_path)
     service = _service(session, settings)
     table = pa.table({"id": [1, 2, 3], "country": ["US", "DE", "US"]})
@@ -109,7 +121,7 @@ def test_ingest_persists_parquet_version(tmp_path: Path) -> None:
     pq.write_table(table, file_path)
     upload = _upload(file_path.read_bytes(), "data.parquet")
 
-    dataset = service.ingest(upload=upload, name="countries", description=None)
+    dataset = service.ingest(upload=upload, name="countries", description=None, owner_id=owner.id)
 
     version = dataset.versions[0]
     assert version.format == DatasetFormat.PARQUET
@@ -121,12 +133,13 @@ def test_ingest_persists_parquet_version(tmp_path: Path) -> None:
 
 def test_ingest_rolls_back_database_on_validation_failure(tmp_path: Path) -> None:
     session = _make_session()
+    owner = _seed_owner(session)
     settings = _settings(tmp_path)
     service = _service(session, settings)
     upload = _upload(b"\xff\xfe\xfd", "broken.csv")  # Bytes that are not valid UTF-8.
 
     with pytest.raises(Exception) as excinfo:
-        service.ingest(upload=upload, name="broken", description=None)
+        service.ingest(upload=upload, name="broken", description=None, owner_id=owner.id)
 
     assert excinfo.value is not None
     assert session.query(Dataset).count() == 0
@@ -136,17 +149,19 @@ def test_ingest_rolls_back_database_on_validation_failure(tmp_path: Path) -> Non
 
 def test_ingest_normalizes_blank_description_to_null(tmp_path: Path) -> None:
     session = _make_session()
+    owner = _seed_owner(session)
     settings = _settings(tmp_path)
     service = _service(session, settings)
     upload = _upload(b"id\n1\n", "people.csv")
 
-    dataset = service.ingest(upload=upload, name="people", description="   ")
+    dataset = service.ingest(upload=upload, name="people", description="   ", owner_id=owner.id)
 
     assert dataset.description is None
 
 
 def test_ingest_rolls_back_files_on_database_failure(tmp_path: Path) -> None:
     session = _make_session()
+    owner = _seed_owner(session)
     settings = _settings(tmp_path)
 
     class FlakyRepository(DatasetRepository):
@@ -170,7 +185,7 @@ def test_ingest_rolls_back_files_on_database_failure(tmp_path: Path) -> None:
     upload = _upload(b"id,name\n1,a\n", "people.csv")
 
     with pytest.raises(RuntimeError):
-        service.ingest(upload=upload, name="people", description=None)
+        service.ingest(upload=upload, name="people", description=None, owner_id=owner.id)
 
     datasets_root = settings.storage_path / "datasets"
     assert list(datasets_root.glob("**/original.csv")) == []
@@ -178,6 +193,7 @@ def test_ingest_rolls_back_files_on_database_failure(tmp_path: Path) -> None:
 
 def test_ingest_rejects_oversize_uploads(tmp_path: Path) -> None:
     session = _make_session()
+    owner = _seed_owner(session)
     settings = _settings(tmp_path)
     settings = Settings(
         _env_file=None,
@@ -193,7 +209,7 @@ def test_ingest_rejects_oversize_uploads(tmp_path: Path) -> None:
     upload = _upload(b"x" * (2 * 1024 * 1024), "people.csv")
 
     with pytest.raises(ApplicationError):
-        service.ingest(upload=upload, name="people", description=None)
+        service.ingest(upload=upload, name="people", description=None, owner_id=owner.id)
 
     assert session.query(Dataset).count() == 0
 
@@ -211,6 +227,7 @@ def test_get_raises_dataset_not_found(tmp_path: Path) -> None:
 
 def test_list_pagination_returns_first_page(tmp_path: Path) -> None:
     session = _make_session()
+    owner = _seed_owner(session)
     settings = _settings(tmp_path)
     service = _service(session, settings)
     for index in range(3):
@@ -218,9 +235,10 @@ def test_list_pagination_returns_first_page(tmp_path: Path) -> None:
             upload=_upload(f"id\n{index}\n".encode(), f"f{index}.csv"),
             name=f"d{index}",
             description=None,
+            owner_id=owner.id,
         )
 
-    page = service.list_datasets(page=1, page_size=2)
+    page = service.list_datasets(page=1, page_size=2, owner_id=owner.id)
 
     assert page.total_items == 3
     assert len(page.items) == 2
@@ -237,6 +255,7 @@ def test_list_versions_for_unknown_dataset_raises(tmp_path: Path) -> None:
 
 def test_ingest_records_creation_timestamp(tmp_path: Path) -> None:
     session = _make_session()
+    owner = _seed_owner(session)
     settings = _settings(tmp_path)
     service = _service(session, settings)
 
@@ -244,6 +263,7 @@ def test_ingest_records_creation_timestamp(tmp_path: Path) -> None:
         upload=_upload(b"id\n1\n", "people.csv"),
         name="people",
         description=None,
+        owner_id=owner.id,
     )
 
     assert isinstance(dataset.created_at, datetime)

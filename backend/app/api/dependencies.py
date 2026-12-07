@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import Depends
+from fastapi import Depends, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent.service import AgentService
@@ -12,7 +14,11 @@ from app.ai.protocols import LLMProvider
 from app.ai.providers.gemini import GeminiProvider
 from app.ai.providers.noop import NoopProvider
 from app.ai.service import ReasoningService
+from app.auth.security import AUTH_COOKIE_NAME
+from app.auth.service import AuthService
 from app.core.config import Settings, get_settings
+from app.db.models.dataset import Dataset
+from app.db.models.user import User
 from app.db.repositories.ai_interpretations import AIInterpretationRepository
 from app.db.repositories.datasets import DatasetRepository
 from app.db.repositories.findings import FindingRepository
@@ -35,8 +41,45 @@ from app.recommendations.apply import RecommendationApplyService
 from app.recommendations.service import RecommendationService
 from app.scoring.service import ScoringService
 from app.services.dataset_service import DatasetService
+from app.services.exceptions import DatasetNotFoundError
 from app.storage.files import LocalFileStorage
 from app.validation.service import ValidationService
+
+
+def get_auth_service(
+    session: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AuthService:
+    """Compose the cookie-session authentication service."""
+
+    return AuthService(session=session, settings=settings)
+
+
+def get_current_user(
+    request: Request,
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+) -> User:
+    """Resolve the active user from the session cookie."""
+
+    return auth_service.authenticate_token(request.cookies.get(AUTH_COOKIE_NAME))
+
+
+def verify_dataset_access(
+    dataset_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db)],
+) -> Dataset:
+    """Ensure the requested dataset exists and belongs to the signed-in user."""
+
+    dataset = session.scalar(
+        select(Dataset).where(
+            Dataset.id == dataset_id,
+            Dataset.owner_id == current_user.id,
+        )
+    )
+    if dataset is None:
+        raise DatasetNotFoundError(dataset_id)
+    return dataset
 
 
 def get_dataset_service(

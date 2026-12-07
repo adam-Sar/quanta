@@ -23,7 +23,7 @@ services:
       context: ./backend
     network_mode: host
     environment:
-      ENVIRONMENT: development
+      ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_FORMAT: json
       DATABASE_URL: postgresql+psycopg://quanta:quanta@localhost:5432/quanta
       STORAGE_PATH: /app/var/storage
@@ -31,6 +31,8 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-dev-only-quanta-secret-key-change-in-prod-32}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
     command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     depends_on:
       postgres:

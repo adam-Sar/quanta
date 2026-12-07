@@ -27,9 +27,17 @@ class Dataset(Base):
     """Stable logical identity whose physical contents live in versions."""
 
     __tablename__ = "datasets"
-    __table_args__ = (Index("ix_datasets_created_at", "created_at"),)
+    __table_args__ = (
+        Index("ix_datasets_created_at", "created_at"),
+        Index("ix_datasets_owner_created", "owner_id", "created_at"),
+    )
 
     id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
+    owner_id: Mapped[UUID] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(

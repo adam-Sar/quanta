@@ -15,6 +15,7 @@ from app.db.base import Base
 from app.db.models.dataset import Dataset, DatasetVersion
 from app.db.models.finding import Finding
 from app.db.models.profile import ColumnProfile, DatasetProfile
+from app.db.models.user import User
 from app.db.repositories.findings import FindingRepository
 from app.db.repositories.profiles import ProfileRepository
 from app.detection.service import DetectionService
@@ -44,7 +45,10 @@ def session(tmp_path: Path) -> Iterator[Session]:
 
 
 def _seed_profile(session: Session, *, null_rate: float = 0.65) -> tuple[Dataset, DatasetProfile]:
-    dataset = Dataset(name="customers")
+    owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+    session.add(owner)
+    session.flush()
+    dataset = Dataset(name="customers", owner_id=owner.id)
     session.add(dataset)
     session.flush()
     version = DatasetVersion(

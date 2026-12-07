@@ -9,6 +9,7 @@ from app.db.models.job import Job
 from app.db.models.profile import ColumnProfile, DatasetProfile
 from app.db.models.quality_score import QualityScore
 from app.db.models.recommendation import Recommendation
+from app.db.models.user import User
 from app.db.models.validation import Validation
 
 __all__ = [
@@ -25,5 +26,6 @@ __all__ = [
     "Job",
     "QualityScore",
     "Recommendation",
+    "User",
     "Validation",
 ]

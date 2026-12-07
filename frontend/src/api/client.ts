@@ -83,7 +83,11 @@ export async function requestJson<T>(
 
   let response: Response;
   try {
-    response = await fetch(url, { ...init, headers });
+    response = await fetch(url, {
+      ...init,
+      credentials: init.credentials ?? "include",
+      headers,
+    });
   } catch {
     throw new QuantaApiError({
       status: 0,
@@ -122,6 +126,7 @@ export function uploadDataset({
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url, true);
+    xhr.withCredentials = true;
     xhr.setRequestHeader("X-Request-ID", clientRequestId);
 
     xhr.upload.onprogress = (event) => {

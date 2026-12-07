@@ -17,6 +17,7 @@ from app.db.models.dataset import Dataset, DatasetColumn, DatasetVersion
 from app.db.models.history_comparison import HistoryComparison
 from app.db.models.profile import ColumnProfile, DatasetProfile
 from app.db.models.quality_score import QualityScore
+from app.db.models.user import User
 from app.db.repositories.history_comparisons import HistoryComparisonRepository
 from app.history.exceptions import SameVersionComparisonError, VersionNotFoundError
 from app.history.service import HistoryService
@@ -64,7 +65,10 @@ def session(session_factory: sessionmaker[Session]) -> Iterator[Session]:
 
 
 def _seed_dataset_with_two_versions(session: Session) -> tuple[UUID, UUID, UUID]:
-    dataset = Dataset(name="people", description=None)
+    owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+    session.add(owner)
+    session.flush()
+    dataset = Dataset(name="people", description=None, owner_id=owner.id)
     session.add(dataset)
     session.flush()
     base_version = DatasetVersion(

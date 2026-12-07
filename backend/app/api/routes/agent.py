@@ -9,8 +9,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 
 from app.agent.service import AgentService
+from app.api.dependencies import get_current_user
 from app.api.routes.recommendations import _to_response as _rec_to_response
 from app.db.models.agent_thread import AgentMessage, AgentThread
+from app.db.models.user import User
 from app.schemas.agent import (
     AgentMessageResponse,
     AgentThreadResponse,
@@ -103,9 +105,11 @@ def _get_agent_service(
 )
 def create_agent_thread(
     payload: CreateAgentThreadRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
     service: Annotated[AgentService, Depends(_get_agent_service)],
 ) -> AgentThreadResponse:
     row = service.create_thread(
+        owner_id=current_user.id,
         dataset_id=payload.dataset_id,
         dataset_version_id=payload.dataset_version_id,
         focus_recommendation_id=payload.focus_recommendation_id,
@@ -121,11 +125,12 @@ def create_agent_thread(
     operation_id="list_agent_threads",
 )
 def list_agent_threads(
+    current_user: Annotated[User, Depends(get_current_user)],
     service: Annotated[AgentService, Depends(_get_agent_service)],
     dataset_id: Annotated[UUID | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[AgentThreadSummaryResponse]:
-    rows = service.list_threads(dataset_id=dataset_id, limit=limit)
+    rows = service.list_threads(owner_id=current_user.id, dataset_id=dataset_id, limit=limit)
     return [_to_thread_summary(r) for r in rows]
 
 
@@ -138,9 +143,10 @@ def list_agent_threads(
 )
 def get_agent_thread(
     thread_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
     service: Annotated[AgentService, Depends(_get_agent_service)],
 ) -> AgentThreadResponse:
-    return _to_thread_response(service.get_thread(thread_id))
+    return _to_thread_response(service.get_thread(thread_id, owner_id=current_user.id))
 
 
 @router.post(
@@ -153,10 +159,12 @@ def get_agent_thread(
 def send_agent_message(
     thread_id: UUID,
     payload: SendAgentMessageRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
     service: Annotated[AgentService, Depends(_get_agent_service)],
 ) -> AgentTurnResponse:
     thread, user_msg, assistant_msg, updated_recs = service.send_message(
         thread_id,
+        owner_id=current_user.id,
         content=payload.content,
         dataset_id=payload.dataset_id,
         dataset_version_id=payload.dataset_version_id,

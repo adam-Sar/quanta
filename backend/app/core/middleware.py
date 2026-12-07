@@ -50,6 +50,14 @@ _LIMITER: SlidingWindowRateLimiter = SlidingWindowRateLimiter(
 _LIMITER_CAPACITY: int = _LIMITER.capacity
 _LIMITER_WINDOW_SECONDS: float = _LIMITER.window_seconds
 
+_AUTH_LIMITER: SlidingWindowRateLimiter = SlidingWindowRateLimiter(
+    capacity=get_settings().auth_rate_limit_capacity,
+    window_seconds=get_settings().rate_limit_window_seconds,
+)
+_AUTH_LIMITER_CAPACITY: int = _AUTH_LIMITER.capacity
+_AUTH_LIMITER_WINDOW_SECONDS: float = _AUTH_LIMITER.window_seconds
+_AUTH_SENSITIVE_PATHS = frozenset({"/auth/login", "/auth/register"})
+
 
 def _request_id_from(request: Request) -> str:
     candidate = request.headers.get("X-Request-ID", "")
@@ -124,10 +132,28 @@ def _get_limiter(settings: Settings) -> SlidingWindowRateLimiter:
     return _LIMITER
 
 
+def _get_auth_limiter(settings: Settings) -> SlidingWindowRateLimiter:
+    """Return the stricter limiter used on password auth endpoints."""
+
+    global _AUTH_LIMITER, _AUTH_LIMITER_CAPACITY, _AUTH_LIMITER_WINDOW_SECONDS
+    if (
+        _AUTH_LIMITER_CAPACITY != settings.auth_rate_limit_capacity
+        or _AUTH_LIMITER_WINDOW_SECONDS != settings.rate_limit_window_seconds
+    ):
+        _AUTH_LIMITER = SlidingWindowRateLimiter(
+            capacity=settings.auth_rate_limit_capacity,
+            window_seconds=settings.rate_limit_window_seconds,
+        )
+        _AUTH_LIMITER_CAPACITY = settings.auth_rate_limit_capacity
+        _AUTH_LIMITER_WINDOW_SECONDS = settings.rate_limit_window_seconds
+    return _AUTH_LIMITER
+
+
 def reset_limiter() -> None:
     """Clear all rate-limit buckets. Test-only convenience."""
 
     _LIMITER.reset()
+    _AUTH_LIMITER.reset()
 
 
 def _build_rate_limit_response(
@@ -177,9 +203,33 @@ async def request_context_middleware(
     response: Response | None = None
     try:
         settings = _get_settings(request)
+        client_key = _client_key(request)
+        scope = _scope(request)
+        if request.method == "POST" and request.url.path in _AUTH_SENSITIVE_PATHS:
+            auth_decision = _get_auth_limiter(settings).check(
+                client_key=client_key,
+                scope=scope,
+            )
+            if not auth_decision.allowed:
+                logger.warning(
+                    "auth_rate_limit_exceeded",
+                    extra={
+                        "client_key": client_key,
+                        "scope": auth_decision.scope,
+                        "retry_after_seconds": auth_decision.retry_after_seconds,
+                    },
+                )
+                response = _build_rate_limit_response(
+                    request,
+                    request_id=request_id,
+                    retry_after_seconds=auth_decision.retry_after_seconds,
+                    scope=auth_decision.scope,
+                )
+                status_code = response.status_code
+                return response
         decision = _get_limiter(settings).check(
-            client_key=_client_key(request),
-            scope=_scope(request),
+            client_key=client_key,
+            scope=scope,
         )
         if not decision.allowed:
             logger.warning(

@@ -23,6 +23,7 @@ from app.core.config import Settings
 from app.db.base import Base
 from app.db.models.ai_interpretation import AIInterpretation  # noqa: F401
 from app.db.models.history_comparison import HistoryComparison  # noqa: F401
+from app.db.models.user import User
 from app.db.repositories.datasets import DatasetRepository
 from app.db.repositories.findings import FindingRepository
 from app.db.repositories.profiles import ProfileRepository
@@ -117,9 +118,19 @@ class _FakeToolCallingChatModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=msg)])
 
 
+def _seed_owner(session: Session) -> User:
+    owner = session.query(User).filter(User.email == "owner@example.com").first()
+    if owner is None:
+        owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+        session.add(owner)
+        session.flush()
+    return owner
+
+
 def _ingest_csv(
     session: Session, settings: Settings, *, name: str, csv_bytes: bytes
 ) -> tuple[UUID, UUID, Path]:
+    owner = _seed_owner(session)
     storage = LocalFileStorage(settings.storage_path)
     svc = DatasetService(
         session=session,
@@ -135,7 +146,7 @@ def _ingest_csv(
         settings=settings,
     )
     upload = UploadFile(filename=f"{name}.csv", file=io.BytesIO(csv_bytes))
-    dataset = svc.ingest(upload=upload, name=name, description=f"{name} table")
+    dataset = svc.ingest(upload=upload, name=name, description=f"{name} table", owner_id=owner.id)
     version = dataset.versions[0]
     return dataset.id, version.id, storage.path_for(version.storage_key)
 
@@ -298,10 +309,14 @@ def test_agent_service_tool_loop_proposes_and_prepares_apply(
         ]
     )
 
+    owner = _seed_owner(session)
     agent_svc = AgentService(session=session, settings=settings, chat_model_override=fake_llm)
-    thread = agent_svc.create_thread(dataset_id=ds_id, dataset_version_id=ver_id)
+    thread = agent_svc.create_thread(
+        owner_id=owner.id, dataset_id=ds_id, dataset_version_id=ver_id
+    )
     updated_thread, user_msg, assistant_msg, updated_recs = agent_svc.send_message(
         thread.id,
+        owner_id=owner.id,
         content="Clean the code column safely.",
     )
 
@@ -315,11 +330,13 @@ def test_agent_service_tool_loop_proposes_and_prepares_apply(
     # Offline noop fallback test (no LLM credentials configured).
     offline_svc = AgentService(session=session, settings=settings)
     offline_thread = offline_svc.create_thread(
+        owner_id=owner.id,
         dataset_id=ds_id,
         focus_recommendation_id=updated_recs[0].id,
     )
     _, _, offline_reply, _ = offline_svc.send_message(
         offline_thread.id,
+        owner_id=owner.id,
         content="Explain this recommendation",
     )
     assert "Normalize currency codes" in offline_reply.content
@@ -334,7 +351,7 @@ def test_agent_tools_and_api_routes(
     from fastapi.testclient import TestClient
 
     from app.agent.tools import AgentRunAccumulator, build_agent_tools
-    from app.api.dependencies import get_agent_service
+    from app.api.dependencies import get_agent_service, get_current_user
     from app.db.session import get_db
     from app.main import create_app
 
@@ -345,6 +362,7 @@ def test_agent_tools_and_api_routes(
         b"GBP,British Pound,100.0,2,8\n"
     )
     ds_id, ver_id, _ = _ingest_csv(session, settings, name="orders", csv_bytes=csv_bytes)
+    owner = _seed_owner(session)
 
     acc = AgentRunAccumulator()
     tools = {
@@ -352,6 +370,7 @@ def test_agent_tools_and_api_routes(
         for t in build_agent_tools(
             session=session,
             settings=settings,
+            owner_id=owner.id,
             default_dataset_id=ds_id,
             default_version_id=ver_id,
             focus_recommendation_id=None,
@@ -429,6 +448,7 @@ def test_agent_tools_and_api_routes(
     # Test /agent/threads API endpoints via TestClient with session override.
     app = create_app()
     app.dependency_overrides[get_db] = lambda: session
+    app.dependency_overrides[get_current_user] = lambda: owner
     app.dependency_overrides[get_agent_service] = lambda: AgentService(
         session=session, settings=settings
     )

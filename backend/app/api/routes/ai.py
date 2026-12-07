@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 
 from app.ai.service import ReasoningService
-from app.api.dependencies import get_reasoning_service
+from app.api.dependencies import get_reasoning_service, verify_dataset_access
 from app.db.models.ai_interpretation import AIInterpretation
 from app.schemas.ai import (
     AIInterpretationListResponse,
@@ -19,7 +19,11 @@ from app.schemas.ai import (
 from app.schemas.common import ErrorResponse
 from app.schemas.datasets import Pagination
 
-router = APIRouter(prefix="/datasets", tags=["ai"])
+router = APIRouter(
+    prefix="/datasets",
+    tags=["ai"],
+    dependencies=[Depends(verify_dataset_access)],
+)
 
 _DEFAULT_PAGE_SIZE = 50
 _MAX_PAGE_SIZE = 200

@@ -17,6 +17,7 @@ from app.core.config import Settings
 from app.db.base import Base
 from app.db.models.dataset import Dataset, DatasetVersion
 from app.db.models.profile import ColumnProfile, DatasetProfile
+from app.db.models.user import User
 from app.db.repositories.datasets import DatasetRepository
 from app.db.repositories.profiles import ProfileRepository
 from app.ingestion.readers import (
@@ -108,8 +109,11 @@ def seeded_session(
             readers=readers,
             settings=settings,
         )
+        owner = User(email="owner@example.com", name="Owner", password_hash="scrypt$00$00")
+        session.add(owner)
+        session.flush()
         upload = UploadFile(file=io.BytesIO(b"id,name\n1,alice\n2,bob\n"), filename="people.csv")  # type: ignore[arg-type]
-        service.ingest(upload=upload, name="people", description=None)
+        service.ingest(upload=upload, name="people", description=None, owner_id=owner.id)
         session.commit()
         yield session
     finally:

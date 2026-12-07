@@ -58,6 +58,7 @@ class DatasetService:
         upload: UploadFile,
         name: str,
         description: str | None,
+        owner_id: UUID,
     ) -> Dataset:
         original_filename = normalize_original_filename(upload.filename)
         staged: StagedUpload | None = None
@@ -86,6 +87,7 @@ class DatasetService:
             normalized_description = description_value or None
             dataset = Dataset(
                 id=dataset_id,
+                owner_id=owner_id,
                 name=name.strip(),
                 description=normalized_description,
             )
@@ -132,10 +134,17 @@ class DatasetService:
             raise DatasetNotFoundError(dataset_id)
         return dataset
 
-    def list_datasets(self, *, page: int, page_size: int) -> Page[Dataset]:
+    def list_datasets(
+        self,
+        *,
+        page: int,
+        page_size: int,
+        owner_id: UUID,
+    ) -> Page[Dataset]:
         datasets, total = self.repository.list_datasets(
             offset=(page - 1) * page_size,
             limit=page_size,
+            owner_id=owner_id,
         )
         return Page(items=tuple(datasets), total_items=total)
 

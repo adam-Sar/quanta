@@ -6,6 +6,7 @@ import type {
   AgentThreadSummaryResponse,
   AgentTurnResponse,
   ApplyRecommendationResponse,
+  AuthUserResponse,
   DatasetListResponse,
   DatasetProfileListResponse,
   DatasetProfileResponse,
@@ -22,10 +23,13 @@ import type {
   JobResponse,
   LimitsPayload,
   LineageResponse,
+  LoginRequest,
+  LogoutResponse,
   QualityScoreListResponse,
   QualityScoreResponse,
   RecommendationListResponse,
   RecommendationResponse,
+  RegisterRequest,
   ValidationListResponse,
   ValidationResponse,
 } from "./types";
@@ -268,5 +272,23 @@ export const agentApi = {
     requestJson<AgentTurnResponse>(`/agent/threads/${threadId}/messages`, {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+};
+
+export const authApi = {
+  me: () => requestJson<AuthUserResponse>("/auth/me"),
+  login: (payload: LoginRequest) =>
+    requestJson<AuthUserResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  register: (payload: RegisterRequest) =>
+    requestJson<AuthUserResponse>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  logout: () =>
+    requestJson<LogoutResponse>("/auth/logout", {
+      method: "POST",
     }),
 };

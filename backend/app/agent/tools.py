@@ -206,6 +206,7 @@ def _load_frame(
 def build_agent_context_summary(
     session: Session,
     *,
+    owner_id: UUID,
     dataset_id: UUID | None,
     version_id: UUID | None,
     focus_recommendation_id: UUID | None,
@@ -214,7 +215,10 @@ def build_agent_context_summary(
 
     if dataset_id is None:
         datasets = session.scalars(
-            select(Dataset).order_by(Dataset.updated_at.desc()).limit(10)
+            select(Dataset)
+            .where(Dataset.owner_id == owner_id)
+            .order_by(Dataset.updated_at.desc())
+            .limit(10)
         ).all()
         return {
             "mode": "workspace",
@@ -228,7 +232,9 @@ def build_agent_context_summary(
             ],
         }
 
-    dataset = session.get(Dataset, dataset_id)
+    dataset = session.scalar(
+        select(Dataset).where(Dataset.id == dataset_id, Dataset.owner_id == owner_id)
+    )
     if dataset is None:
         return {"mode": "workspace", "error": "Dataset not found."}
 
@@ -401,6 +407,7 @@ def build_agent_tools(
     *,
     session: Session,
     settings: Settings,
+    owner_id: UUID,
     default_dataset_id: UUID | None,
     default_version_id: UUID | None,
     focus_recommendation_id: UUID | None,
@@ -474,6 +481,13 @@ def build_agent_tools(
         settings=settings,
     )
 
+    def _require_owned_dataset(ds_id: UUID) -> None:
+        owned = session.scalar(
+            select(Dataset.id).where(Dataset.id == ds_id, Dataset.owner_id == owner_id)
+        )
+        if owned is None:
+            raise ValueError("Dataset not found.")
+
     def _resolve_target(
         dataset_id_raw: str | None = None,
         version_id_raw: str | None = None,
@@ -481,6 +495,7 @@ def build_agent_tools(
         ds_id = UUID(dataset_id_raw) if dataset_id_raw else default_dataset_id
         if ds_id is None:
             raise ValueError("No dataset selected. Ask the user or call list_datasets first.")
+        _require_owned_dataset(ds_id)
         if version_id_raw:
             return ds_id, dataset_svc.get_version(ds_id, UUID(version_id_raw))
         if default_version_id is not None and ds_id == default_dataset_id:
@@ -497,7 +512,7 @@ def build_agent_tools(
 
     def list_datasets() -> str:
         """List available datasets in the workspace with IDs, names, row counts, and latest versions."""
-        page = dataset_svc.list_datasets(page=1, page_size=50)
+        page = dataset_svc.list_datasets(page=1, page_size=50, owner_id=owner_id)
         out = [
             {
                 "dataset_id": str(d.id),
@@ -524,6 +539,7 @@ def build_agent_tools(
         ds_id = UUID(dataset_id) if dataset_id else default_dataset_id
         summary = build_agent_context_summary(
             session,
+            owner_id=owner_id,
             dataset_id=ds_id,
             version_id=default_version_id if ds_id == default_dataset_id else None,
             focus_recommendation_id=focus_recommendation_id,
@@ -733,6 +749,10 @@ def build_agent_tools(
         ds_id = UUID(dataset_id) if dataset_id else default_dataset_id
         if ds_id is None:
             return _dump({"error": "No dataset selected."})
+        try:
+            _require_owned_dataset(ds_id)
+        except ValueError:
+            return _dump({"error": "Dataset not found."})
         row = history_svc.compare_versions(ds_id, UUID(base_version_id), UUID(target_version_id))
         acc.record("compare_versions", "Compared dataset versions for schema and drift")
         return _dump(

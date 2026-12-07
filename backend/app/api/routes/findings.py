@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_detection_service
+from app.api.dependencies import get_detection_service, verify_dataset_access
 from app.db.models.finding import Finding
 from app.db.session import get_db
 from app.detection.service import DetectionService
@@ -22,7 +22,11 @@ from app.schemas.findings import (
 )
 from app.services.exceptions import DatasetNotFoundError
 
-router = APIRouter(prefix="/datasets", tags=["findings"])
+router = APIRouter(
+    prefix="/datasets",
+    tags=["findings"],
+    dependencies=[Depends(verify_dataset_access)],
+)
 
 _DEFAULT_PAGE_SIZE = 50
 _MAX_PAGE_SIZE = 200
