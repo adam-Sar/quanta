@@ -44,6 +44,7 @@ class Settings(BaseSettings):
 
     storage_path: Path = Path("./var/storage")
     max_upload_size_mb: int = Field(default=250, ge=1, le=10_000)
+    dataset_retention_hours: int = Field(default=48, ge=0, le=8_760)
     upload_chunk_size_bytes: int = Field(default=1024 * 1024, ge=64 * 1024, le=16 * 1024 * 1024)
     csv_infer_schema_length: int = Field(default=10_000, ge=100, le=1_000_000)
 

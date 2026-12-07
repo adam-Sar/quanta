@@ -1,6 +1,6 @@
 """Unit tests for the dataset service ingestion workflow."""
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import cast
 from uuid import UUID
@@ -24,7 +24,7 @@ from app.ingestion.readers import (
 )
 from app.ingestion.types import DatasetFormat
 from app.ingestion.validators import DatasetFileValidator
-from app.services.dataset_service import DatasetService
+from app.services.dataset_service import DatasetService, purge_expired_datasets
 from app.services.exceptions import DatasetNotFoundError
 from app.storage.files import LocalFileStorage
 
@@ -267,3 +267,64 @@ def test_ingest_records_creation_timestamp(tmp_path: Path) -> None:
 
     assert isinstance(dataset.created_at, datetime)
     assert isinstance(dataset.versions[0].created_at, datetime)
+
+
+def test_purge_expired_datasets_deletes_old_records_and_files(tmp_path: Path) -> None:
+    session = _make_session()
+    owner = _seed_owner(session)
+    settings = _settings(tmp_path)
+    service = _service(session, settings)
+    storage = LocalFileStorage(settings.storage_path)
+
+    old_ds = service.ingest(
+        upload=_upload(b"id\n1\n", "old.csv"),
+        name="old_data",
+        description=None,
+        owner_id=owner.id,
+    )
+    fresh_ds = service.ingest(
+        upload=_upload(b"id\n2\n", "fresh.csv"),
+        name="fresh_data",
+        description=None,
+        owner_id=owner.id,
+    )
+    now = datetime.now(UTC)
+    old_ds.created_at = now - timedelta(hours=49)
+    fresh_ds.created_at = now - timedelta(hours=1)
+    session.commit()
+
+    old_file = storage.path_for(old_ds.versions[0].storage_key)
+    fresh_file = storage.path_for(fresh_ds.versions[0].storage_key)
+    assert old_file.exists()
+    assert fresh_file.exists()
+
+    deleted = purge_expired_datasets(session, storage, retention_hours=48, now=now)
+
+    assert deleted == 1
+    assert session.get(Dataset, old_ds.id) is None
+    assert session.get(Dataset, fresh_ds.id) is not None
+    assert not old_file.exists()
+    assert not (storage.root / "datasets" / str(old_ds.id)).exists()
+    assert fresh_file.exists()
+
+
+def test_purge_expired_datasets_noop_when_disabled(tmp_path: Path) -> None:
+    session = _make_session()
+    owner = _seed_owner(session)
+    settings = _settings(tmp_path)
+    service = _service(session, settings)
+    storage = LocalFileStorage(settings.storage_path)
+
+    ds = service.ingest(
+        upload=_upload(b"id\n1\n", "keep.csv"),
+        name="keep_data",
+        description=None,
+        owner_id=owner.id,
+    )
+    now = datetime.now(UTC)
+    ds.created_at = now - timedelta(days=30)
+    session.commit()
+
+    assert purge_expired_datasets(session, storage, retention_hours=0, now=now) == 0
+    assert session.get(Dataset, ds.id) is not None
+    assert storage.path_for(ds.versions[0].storage_key).exists()

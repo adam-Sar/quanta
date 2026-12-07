@@ -2,14 +2,16 @@
 
 import logging
 import math
+import shutil
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
 import polars as pl
 from fastapi import UploadFile
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -20,7 +22,7 @@ from app.ingestion.readers.registry import MetadataReaderRegistry
 from app.ingestion.types import DatasetFormat, DatasetVersionStatus, StagedUpload
 from app.ingestion.validators.files import DatasetFileValidator, normalize_original_filename
 from app.services.exceptions import DatasetNotFoundError, DatasetVersionNotFoundError
-from app.storage.files import FileStorage
+from app.storage.files import FileStorage, LocalFileStorage
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -243,3 +245,43 @@ def _json_cell(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(k): _json_cell(v) for k, v in value.items()}
     return value
+
+
+def purge_expired_datasets(
+    session: Session,
+    storage: LocalFileStorage,
+    *,
+    retention_hours: int,
+    now: datetime | None = None,
+) -> int:
+    """Delete datasets older than ``retention_hours`` and remove stored files."""
+
+    if retention_hours <= 0:
+        return 0
+    cutoff = (now or datetime.now(UTC)) - timedelta(hours=retention_hours)
+    bind = session.get_bind()
+    if bind is not None and bind.dialect.name == "sqlite":
+        cutoff = cutoff.replace(tzinfo=None)
+
+    expired = list(
+        session.scalars(select(Dataset).where(Dataset.created_at < cutoff)).unique()
+    )
+    if not expired:
+        return 0
+
+    storage_keys = [
+        version.storage_key for dataset in expired for version in dataset.versions
+    ]
+    dataset_ids = [str(dataset.id) for dataset in expired]
+    for dataset in expired:
+        session.delete(dataset)
+    session.commit()
+
+    for key in storage_keys:
+        try:
+            storage.delete(key)
+        except OSError:
+            logger.warning("expired_storage_delete_failed", extra={"storage_key": key})
+    for ds_id in dataset_ids:
+        shutil.rmtree(storage.root / "datasets" / ds_id, ignore_errors=True)
+    return len(expired)

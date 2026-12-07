@@ -16,9 +16,9 @@ services:
     environment:
       POSTGRES_DB: quanta
       POSTGRES_USER: quanta
-      POSTGRES_PASSWORD: quanta
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quanta}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_BIND:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - quanta-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -35,8 +35,10 @@ services:
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_FORMAT: json
-      DATABASE_URL: postgresql+psycopg://quanta:quanta@localhost:5432/quanta
+      DATABASE_URL: postgresql+psycopg://quanta:${POSTGRES_PASSWORD:-quanta}@localhost:5432/quanta
       STORAGE_PATH: /app/var/storage
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-50}
+      DATASET_RETENTION_HOURS: ${DATASET_RETENTION_HOURS:-48}
       POLARS_MAX_THREADS: ${POLARS_MAX_THREADS:-2}
       MALLOC_ARENA_MAX: ${MALLOC_ARENA_MAX:-2}
       LLM_PROVIDER: ${LLM_PROVIDER:-}
@@ -45,7 +47,12 @@ services:
       LLM_MODEL: ${LLM_MODEL:-}
       AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-dev-only-quanta-secret-key-change-in-prod-32}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
-    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    command:
+      [
+        "sh",
+        "-c",
+        "alembic upgrade head && uvicorn app.main:app --host ${API_HOST:-0.0.0.0} --port ${API_PORT:-8000}",
+      ]
     depends_on:
       postgres:
         condition: service_healthy
