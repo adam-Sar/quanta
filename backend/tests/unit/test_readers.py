@@ -2,8 +2,7 @@
 
 from pathlib import Path
 
-import pyarrow as pa
-import pyarrow.parquet as pq
+import polars as pl
 import pytest
 
 from app.ingestion.exceptions import InvalidDatasetFileError
@@ -64,15 +63,15 @@ def test_csv_reader_handles_mixed_types_as_string(tmp_path: Path) -> None:
 
 
 def test_parquet_reader_extracts_rows_and_schema(tmp_path: Path) -> None:
-    table = pa.table(
+    frame = pl.DataFrame(
         {
-            "id": pa.array([1, 2, 3], type=pa.int64()),
-            "country": pa.array(["US", "US", "DE"], type=pa.string()),
-            "score": pa.array([1.1, 2.2, 3.3], type=pa.float64()),
+            "id": [1, 2, 3],
+            "country": ["US", "US", "DE"],
+            "score": [1.1, 2.2, 3.3],
         }
     )
     file_path = tmp_path / "data.parquet"
-    pq.write_table(table, file_path)
+    frame.write_parquet(file_path)
 
     metadata = ParquetMetadataReader().read_metadata(file_path)
 
@@ -82,7 +81,7 @@ def test_parquet_reader_extracts_rows_and_schema(tmp_path: Path) -> None:
     assert types["id"] == LogicalDataType.INTEGER
     assert types["country"] == LogicalDataType.STRING
     assert types["score"] == LogicalDataType.FLOAT
-    assert all(column.nullable is True for column in metadata.columns)
+    assert all(column.nullable is None for column in metadata.columns)
 
 
 def test_parquet_reader_rejects_invalid_signature(tmp_path: Path) -> None:

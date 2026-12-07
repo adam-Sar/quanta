@@ -3,6 +3,16 @@ name: quanta
 services:
   postgres:
     image: postgres:16-alpine
+    command:
+      [
+        "postgres",
+        "-c",
+        "shared_buffers=64MB",
+        "-c",
+        "work_mem=4MB",
+        "-c",
+        "max_connections=30",
+      ]
     environment:
       POSTGRES_DB: quanta
       POSTGRES_USER: quanta
@@ -27,6 +37,8 @@ services:
       LOG_FORMAT: json
       DATABASE_URL: postgresql+psycopg://quanta:quanta@localhost:5432/quanta
       STORAGE_PATH: /app/var/storage
+      POLARS_MAX_THREADS: ${POLARS_MAX_THREADS:-2}
+      MALLOC_ARENA_MAX: ${MALLOC_ARENA_MAX:-2}
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       LLM_API_KEY: ${LLM_API_KEY:-}

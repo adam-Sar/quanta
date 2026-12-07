@@ -4,7 +4,7 @@ The preview engine consumes a ``Recommendation`` row, the
 matching dataset version's source file, and the latest findings; it then computes the projected impact of the
 recommendation's constrained operation. The engine never mutates
 the source file; it only reads via ``polars.scan_csv`` /
-``pyarrow.parquet`` and returns a deterministic ``ValidationImpact``
+``polars.scan_parquet`` and returns a deterministic ``ValidationImpact``
 summary.
 
 Per-operation behaviour
@@ -103,18 +103,18 @@ def _safe_read_csv(path: Path, sample_size: int) -> Any:
 
 
 def _safe_read_parquet(path: Path, sample_size: int) -> Any:
-    """Read a Parquet file with PyArrow and return a bounded table.
+    """Read a Parquet file with Polars and return a bounded ``pl.DataFrame``.
 
- Returns ``None`` on any read failure so the validation service
- can downgrade the validation to ``invalid`` with a clear
- rationale instead of crashing.
- """
+    Returns ``None`` on any read failure so the validation service
+    can downgrade the validation to ``invalid`` with a clear
+    rationale instead of crashing.
+    """
 
-    import pyarrow.parquet as pq  # local import to keep the module lazy
+    import polars as pl  # local import to keep the module lazy-friendly
 
     try:
-        table = pq.read_table(str(path))
-    except (OSError, ValueError, ImportError) as exc:  # pragma: no cover - defensive
+        return pl.scan_parquet(str(path)).head(sample_size).collect()
+    except (OSError, pl.exceptions.PolarsError, ValueError) as exc:  # pragma: no cover - defensive
         logger.warning(
             "validation_preview_read_failed",
             extra={
@@ -124,10 +124,6 @@ def _safe_read_parquet(path: Path, sample_size: int) -> Any:
             },
         )
         return None
-    rows = table.num_rows
-    if rows > sample_size:
-        return table.slice(0, sample_size)
-    return table
 
 
 def _read_frame(path: Path, fmt: DatasetFormat, sample_size: int) -> Any:
@@ -453,15 +449,8 @@ def _preview_review(*, frame: Any) -> ValidationPreview:
 def _to_polars_frame(frame: Any) -> Any:
     import polars as pl
 
-    if frame is None:
-        return None
     if isinstance(frame, pl.DataFrame):
         return frame
-    if hasattr(frame, "to_pandas") or type(frame).__name__ == "Table":
-        try:
-            return pl.from_arrow(frame)
-        except Exception:
-            return None
     return None
 
 

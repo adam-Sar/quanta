@@ -249,9 +249,9 @@ def _result_to_metrics(result: ColumnProfileResult) -> dict[str, Any]:
 
 
 class _PolarsFrameBuilder:
-    """Read the original via Polars (CSV) or PyArrow (Parquet) and
- produce an in-memory ``pl.DataFrame`` bounded by ``sample_size`` rows.
- """
+    """Read CSV or Parquet via Polars and produce an in-memory ``pl.DataFrame``
+    bounded by ``sample_size`` rows.
+    """
 
     def __init__(self, sample_size: int, csv_infer_length: int) -> None:
         self.sample_size = sample_size

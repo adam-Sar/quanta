@@ -2,8 +2,7 @@
 
 from pathlib import Path
 
-import pyarrow as pa
-import pyarrow.parquet as pq
+import polars as pl
 import pytest
 
 from app.ingestion.exceptions import (
@@ -87,9 +86,9 @@ def test_validator_rejects_non_utf8_csv(tmp_path: Path) -> None:
 
 
 def test_validator_recognises_valid_parquet(tmp_path: Path) -> None:
-    table = pa.table({"id": [1, 2, 3], "name": ["a", "b", "c"]})
+    frame = pl.DataFrame({"id": [1, 2, 3], "name": ["a", "b", "c"]})
     file_path = tmp_path / "data.parquet"
-    pq.write_table(table, file_path)
+    frame.write_parquet(file_path)
     staged = _write(file_path, file_path.read_bytes())
 
     assert DatasetFileValidator().validate(staged) == DatasetFormat.PARQUET

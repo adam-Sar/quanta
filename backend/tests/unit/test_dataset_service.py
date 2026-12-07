@@ -5,8 +5,7 @@ from pathlib import Path
 from typing import cast
 from uuid import UUID
 
-import pyarrow as pa
-import pyarrow.parquet as pq
+import polars as pl
 import pytest
 from fastapi import UploadFile
 from sqlalchemy import create_engine
@@ -116,9 +115,9 @@ def test_ingest_persists_parquet_version(tmp_path: Path) -> None:
     owner = _seed_owner(session)
     settings = _settings(tmp_path)
     service = _service(session, settings)
-    table = pa.table({"id": [1, 2, 3], "country": ["US", "DE", "US"]})
+    frame = pl.DataFrame({"id": [1, 2, 3], "country": ["US", "DE", "US"]})
     file_path = tmp_path / "data.parquet"
-    pq.write_table(table, file_path)
+    frame.write_parquet(file_path)
     upload = _upload(file_path.read_bytes(), "data.parquet")
 
     dataset = service.ingest(upload=upload, name="countries", description=None, owner_id=owner.id)

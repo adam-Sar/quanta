@@ -44,6 +44,21 @@ def _physical_type(dtype: pl.DataType) -> str:
     return str(dtype)
 
 
+def columns_from_polars_schema(schema: pl.Schema) -> tuple[ColumnMetadata, ...]:
+    """Convert a Polars schema into ordered column metadata records."""
+
+    return tuple(
+        ColumnMetadata(
+            name=name,
+            ordinal_position=position,
+            physical_type=_physical_type(dtype),
+            logical_type=_logical_type(dtype),
+            nullable=None,
+        )
+        for position, (name, dtype) in enumerate(schema.items(), start=1)
+    )
+
+
 class CsvMetadataReader:
     """Infer a bounded schema sample, then count rows through Polars streaming execution."""
 
@@ -69,16 +84,7 @@ class CsvMetadataReader:
         except (OSError, UnicodeError, pl.exceptions.PolarsError, ValueError) as exc:
             raise InvalidDatasetFileError("csv_parse_failed") from exc
 
-        columns = tuple(
-            ColumnMetadata(
-                name=name,
-                ordinal_position=position,
-                physical_type=_physical_type(dtype),
-                logical_type=_logical_type(dtype),
-                nullable=None,
-            )
-            for position, (name, dtype) in enumerate(schema.items(), start=1)
-        )
+        columns = columns_from_polars_schema(schema)
         if not columns:
             raise InvalidDatasetFileError("missing_columns")
         return DatasetMetadata(row_count=row_count, columns=columns)
