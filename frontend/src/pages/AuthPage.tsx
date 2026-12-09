@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthMutations } from "@/api/hooks";
-import { QuantaLogo } from "@/components/brand/QuantaLogo";
+import { DataLintLogo } from "@/components/brand/DataLintLogo";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +49,7 @@ export default function AuthPage() {
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-[420px] space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <QuantaLogo />
+          <DataLintLogo />
           <p className="text-[13px] text-[var(--text-secondary)]">
             Sign in to access your datasets, analysis jobs, and AI chat threads.
           </p>

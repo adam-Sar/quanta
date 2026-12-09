@@ -14,7 +14,7 @@ from app.core.logging import (
 
 def test_json_formatter_emits_whitelisted_structured_fields() -> None:
     record = logging.LogRecord(
-        name="quanta.test",
+        name="datalint.test",
         level=logging.INFO,
         pathname=__file__,
         lineno=1,

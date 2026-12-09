@@ -1,3 +1,3 @@
-"""Quanta backend application package."""
+"""DataLint backend application package."""
 
 __version__ = "1.1.0"

@@ -29,7 +29,7 @@ class SessionDouble:
 def test_engine_uses_psycopg_and_configured_pool() -> None:
     settings = Settings(
         _env_file=None,
-        database_url="postgresql+psycopg://test:test@localhost/quanta",
+        database_url="postgresql+psycopg://test:test@localhost/datalint",
         database_pool_size=3,
         database_max_overflow=4,
     )

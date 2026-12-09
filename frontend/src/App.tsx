@@ -11,7 +11,7 @@ import {
   Route,
   Routes,
 } from "react-router-dom";
-import { QuantaApiError } from "@/api/client";
+import { DataLintApiError } from "@/api/client";
 import { queryKeys, useAuth } from "@/api/hooks";
 import { RouteErrorBoundary } from "@/components/common/RouteErrorBoundary";
 import { AppShell } from "@/components/layout/AppShell";
@@ -23,7 +23,7 @@ const JobsPage = lazy(() => import("@/pages/JobsPage"));
 const ChatPage = lazy(() => import("@/pages/ChatPage"));
 
 const handleUnauthorized = (error: unknown, isAuthQuery = false) => {
-  if (!isAuthQuery && error instanceof QuantaApiError && error.status === 401) {
+  if (!isAuthQuery && error instanceof DataLintApiError && error.status === 401) {
     queryClient.setQueryData(queryKeys.authMe, null);
   }
 };

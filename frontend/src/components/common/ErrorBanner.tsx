@@ -1,6 +1,6 @@
 import { AlertCircle, Check, Copy } from "lucide-react";
 import { useState } from "react";
-import { QuantaApiError } from "@/api/client";
+import { DataLintApiError } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +19,7 @@ export function ErrorBanner({
 }: ErrorBannerProps) {
   const [copied, setCopied] = useState(false);
 
-  const apiErr = error instanceof QuantaApiError ? error : null;
+  const apiErr = error instanceof DataLintApiError ? error : null;
   const message =
     apiErr?.message ||
     (error instanceof Error ? error.message : "An unexpected error occurred.");

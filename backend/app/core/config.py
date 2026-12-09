@@ -26,7 +26,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Quanta Data Reliability API"
+    app_name: str = "DataLint Data Reliability API"
     app_version: str = "1.1.0"
     environment: Literal["development", "test", "staging", "production"] = "development"
     debug: bool = False
@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     log_format: Literal["json", "console"] = "json"
 
     database_url: str = Field(
-        default="postgresql+psycopg://quanta:quanta@localhost:5432/quanta",
+        default="postgresql+psycopg://datalint:datalint@localhost:5432/datalint",
         repr=False,
     )
     database_echo: bool = False
@@ -129,7 +129,7 @@ class Settings(BaseSettings):
 
     # Auth settings. Production requires a distinct >=32-char AUTH_SECRET_KEY.
     auth_secret_key: SecretStr = Field(
-        default="dev-only-quanta-secret-key-change-in-prod-32",
+        default="dev-only-datalint-secret-key-change-in-prod-32",
         repr=False,
     )
     auth_session_ttl_seconds: int = Field(default=604_800, ge=300, le=2_592_000)
@@ -175,7 +175,7 @@ class Settings(BaseSettings):
             raw = self.auth_secret_key.get_secret_value()
             if (
                 not raw
-                or raw == "dev-only-quanta-secret-key-change-in-prod-32"
+                or raw == "dev-only-datalint-secret-key-change-in-prod-32"
                 or len(raw) < 32
             ):
                 raise ValueError(

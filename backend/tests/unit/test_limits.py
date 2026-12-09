@@ -15,7 +15,7 @@ def _settings(max_request_bytes: int) -> Settings:
         app_name="limits test",
         environment="test",
         log_format="console",
-        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+        database_url="postgresql+psycopg://test:test@localhost:5432/datalint_test",
         max_request_bytes=max_request_bytes,
     )
 

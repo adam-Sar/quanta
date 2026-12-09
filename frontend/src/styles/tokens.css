@@ -1,5 +1,5 @@
 /*
- * Quanta Design System Tokens
+ * DataLint Design System Tokens
  * Three-layer architecture: Primitive -> Semantic -> Component
  * All-light Kaggle-inspired neutral ramp with cobalt accent.
  */
@@ -88,7 +88,7 @@
   --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-popover: 0 8px 24px rgba(15, 23, 42, 0.08);
 
-  --ease-quanta: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-datalint: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 150ms;
   --duration-medium: 220ms;
 }

@@ -74,7 +74,7 @@ def settings(tmp_path: Path) -> Settings:
         app_name="AI Service Tests",
         environment="test",
         log_format="console",
-        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+        database_url="postgresql+psycopg://test:test@localhost:5432/datalint_test",
         storage_path=tmp_path / "storage",
     )
 
@@ -388,7 +388,7 @@ def test_get_reasoning_service_selects_gemini_when_configured(session: Session) 
 
     gemini_settings = Settings(
         _env_file=None,
-        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+        database_url="postgresql+psycopg://test:test@localhost:5432/datalint_test",
         llm_provider="gemini",
         llm_api_key="test-key",
         llm_model="gemini-3.5-flash-lite",
@@ -399,7 +399,7 @@ def test_get_reasoning_service_selects_gemini_when_configured(session: Session) 
 
     noop_settings = Settings(
         _env_file=None,
-        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+        database_url="postgresql+psycopg://test:test@localhost:5432/datalint_test",
     )
     svc_noop = get_reasoning_service(session=session, settings=noop_settings)
     assert isinstance(svc_noop.provider, NoopProvider)

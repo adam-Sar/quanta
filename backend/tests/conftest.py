@@ -17,10 +17,10 @@ from app.main import create_app
 def settings(tmp_path: Path) -> Settings:
     return Settings(
         _env_file=None,
-        app_name="Quanta Test API",
+        app_name="DataLint Test API",
         environment="test",
         log_format="console",
-        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+        database_url="postgresql+psycopg://test:test@localhost:5432/datalint_test",
         storage_path=tmp_path / "storage",
     )
 

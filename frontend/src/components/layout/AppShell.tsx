@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth, useAuthMutations } from "@/api/hooks";
-import { QuantaLogo } from "@/components/brand/QuantaLogo";
+import { DataLintLogo } from "@/components/brand/DataLintLogo";
 import { CommandPalette } from "@/components/common/CommandPalette";
 import { UploadDatasetModal } from "@/components/datasets/UploadDatasetModal";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
           )}
         >
           <NavLink to="/datasets" className="focus:outline-none">
-            <QuantaLogo collapsed={isCollapsed} />
+            <DataLintLogo collapsed={isCollapsed} />
           </NavLink>
           {!isCollapsed && (
             <button
@@ -130,7 +130,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
       {/* Desktop rail */}
       <aside
         className={cn(
-          "hidden lg:block shrink-0 border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-[width] duration-[var(--duration-medium)] ease-[var(--ease-quanta)] sticky top-0 h-screen",
+          "hidden lg:block shrink-0 border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-[width] duration-[var(--duration-medium)] ease-[var(--ease-datalint)] sticky top-0 h-screen",
           collapsed ? "w-16" : "w-60",
         )}
       >

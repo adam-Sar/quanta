@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { QuantaApiError } from "./client";
+import { DataLintApiError } from "./client";
 import {
   agentApi,
   aiApi,
@@ -51,14 +51,14 @@ export const queryKeys = {
 };
 
 function retryUnlessMissingOrConflict(failureCount: number, error: unknown): boolean {
-  if (error instanceof QuantaApiError && [400, 404, 409, 413, 415, 422].includes(error.status)) {
+  if (error instanceof DataLintApiError && [400, 404, 409, 413, 415, 422].includes(error.status)) {
     return false;
   }
   return failureCount < 1;
 }
 
 export function isNotReadyConflict(error: unknown): boolean {
-  return error instanceof QuantaApiError && error.status === 409;
+  return error instanceof DataLintApiError && error.status === 409;
 }
 
 export function useLimits() {
@@ -403,7 +403,7 @@ export function useAuth() {
     queryKey: queryKeys.authMe,
     queryFn: () => authApi.me(),
     retry: (count, error) => {
-      if (error instanceof QuantaApiError && error.status === 401) {
+      if (error instanceof DataLintApiError && error.status === 401) {
         return false;
       }
       return retryUnlessMissingOrConflict(count, error);

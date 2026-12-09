@@ -32,17 +32,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN addgroup --system quanta \
-    && adduser --system --ingroup quanta quanta \
+RUN addgroup --system datalint \
+    && adduser --system --ingroup datalint datalint \
     && mkdir -p /app/var/storage \
-    && chown -R quanta:quanta /app
+    && chown -R datalint:datalint /app
 
 COPY --from=builder /opt/venv /opt/venv
-COPY --chown=quanta:quanta app ./app
-COPY --chown=quanta:quanta alembic.ini ./
-COPY --chown=quanta:quanta migrations ./migrations
+COPY --chown=datalint:datalint app ./app
+COPY --chown=datalint:datalint alembic.ini ./
+COPY --chown=datalint:datalint migrations ./migrations
 
-USER quanta
+USER datalint
 
 EXPOSE 8000
 

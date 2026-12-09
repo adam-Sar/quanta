@@ -1,6 +1,6 @@
-# Production Caddy config for EC2.
-# Set QUANTA_DOMAIN to your domain name for automatic HTTPS (defaults to :80 HTTP).
-{$QUANTA_DOMAIN::80} {
+# Production Caddy config for EC2 / Oracle Cloud.
+# Set DATALINT_DOMAIN to your domain name for automatic HTTPS (defaults to :80 HTTP).
+{$DATALINT_DOMAIN::80} {
 	encode zstd gzip
 
 	handle_path /api/* {
@@ -8,7 +8,7 @@
 	}
 
 	handle {
-		root * {$QUANTA_FRONTEND_DIST:/home/ubuntu/quanta/frontend/dist}
+		root * {$DATALINT_FRONTEND_DIST:/home/ubuntu/datalint/frontend/dist}
 		try_files {path} /index.html
 		file_server
 	}

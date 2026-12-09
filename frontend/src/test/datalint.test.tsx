@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { QuantaApiError, requestJson } from "@/api/client";
+import { DataLintApiError, requestJson } from "@/api/client";
 import type { DatasetProfileResponse, FindingResponse } from "@/api/types";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
 import AuthPage from "@/pages/AuthPage";
@@ -24,7 +24,7 @@ function renderWithQuery(ui: React.ReactNode) {
   );
 }
 
-describe("Quanta API client & error envelope", () => {
+describe("DataLint API client & error envelope", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -51,7 +51,7 @@ describe("Quanta API client & error envelope", () => {
     );
 
     await expect(requestJson("/datasets")).rejects.toMatchObject({
-      name: "QuantaApiError",
+      name: "DataLintApiError",
       status: 413,
       code: "upload_too_large",
       message: "File exceeds configured cap.",
@@ -65,7 +65,7 @@ describe("Quanta API client & error envelope", () => {
   });
 
   it("renders ErrorBanner with error code and request ID", () => {
-    const err = new QuantaApiError({
+    const err = new DataLintApiError({
       status: 409,
       code: "dataset_not_profileable",
       message: "Dataset has no active version.",

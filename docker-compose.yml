@@ -1,4 +1,4 @@
-name: quanta
+name: datalint
 
 services:
   postgres:
@@ -14,15 +14,15 @@ services:
         "max_connections=30",
       ]
     environment:
-      POSTGRES_DB: quanta
-      POSTGRES_USER: quanta
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quanta}
+      POSTGRES_DB: datalint
+      POSTGRES_USER: datalint
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-datalint}
     ports:
       - "${POSTGRES_BIND:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - quanta-postgres-data:/var/lib/postgresql/data
+      - datalint-postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U quanta -d quanta"]
+      test: ["CMD-SHELL", "pg_isready -U datalint -d datalint"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -35,7 +35,7 @@ services:
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_FORMAT: json
-      DATABASE_URL: postgresql+psycopg://quanta:${POSTGRES_PASSWORD:-quanta}@localhost:5432/quanta
+      DATABASE_URL: postgresql+psycopg://datalint:${POSTGRES_PASSWORD:-datalint}@localhost:5432/datalint
       STORAGE_PATH: /app/var/storage
       MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-50}
       DATASET_RETENTION_HOURS: ${DATASET_RETENTION_HOURS:-48}
@@ -45,7 +45,7 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
-      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-dev-only-quanta-secret-key-change-in-prod-32}
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-dev-only-datalint-secret-key-change-in-prod-32}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
     command:
       [
@@ -57,7 +57,7 @@ services:
       postgres:
         condition: service_healthy
     volumes:
-      - quanta-storage:/app/var/storage
+      - datalint-storage:/app/var/storage
     healthcheck:
       test:
         [
@@ -72,5 +72,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  quanta-postgres-data:
-  quanta-storage:
+  datalint-postgres-data:
+  datalint-storage:

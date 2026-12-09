@@ -1,4 +1,4 @@
-"""LangGraph state machine for Quanta's Gemini data reliability agent."""
+"""LangGraph state machine for DataLint's Gemini data reliability agent."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from app.agent.tools import AgentRunAccumulator
 
 logger = logging.getLogger(__name__)
 
-_SYSTEM_PROMPT = """You are Quanta's senior data reliability agent.
+_SYSTEM_PROMPT = """You are DataLint's senior data reliability agent.
 
 Rules:
 1. You inspect real dataset schemas, profiles, samples, and findings via your read-only Polars tools before claiming facts.

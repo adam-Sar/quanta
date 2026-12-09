@@ -1,4 +1,4 @@
-# Quanta
+# DataLint
 
 Data quality workbench built with FastAPI, PostgreSQL, Polars, React, and LangGraph + Gemini.
 

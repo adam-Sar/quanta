@@ -31,7 +31,7 @@ def test_liveness_is_independent_of_database(client: TestClient) -> None:
     assert response.headers["X-Request-ID"] == "frontend-123"
     body = response.json()
     assert body["status"] == "ok"
-    assert body["service"] == "Quanta Test API"
+    assert body["service"] == "DataLint Test API"
     assert body["version"] == "1.1.0"
     assert body["environment"] == "test"
     assert body["timestamp"]

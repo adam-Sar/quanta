@@ -136,7 +136,7 @@ def _make_service(session: Session, tmp_path: Path, *, null_threshold: float) ->
     settings = Settings(
         _env_file=None,
         environment="test",
-        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+        database_url="postgresql+psycopg://test:test@localhost:5432/datalint_test",
         storage_path=tmp_path / "storage",
         profile_null_threshold=null_threshold,
     )

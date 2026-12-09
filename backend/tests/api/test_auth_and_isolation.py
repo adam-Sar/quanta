@@ -38,11 +38,11 @@ def _create_sqlite_engine() -> tuple[Engine, sessionmaker[Session]]:
 def _make_settings(tmp_path: Path, *, auth_rate_limit_capacity: int = 20) -> Settings:
     return Settings(
         _env_file=None,
-        app_name="Quanta Auth Tests",
+        app_name="DataLint Auth Tests",
         environment="test",
         debug=False,
         log_format="console",
-        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+        database_url="postgresql+psycopg://test:test@localhost:5432/datalint_test",
         storage_path=tmp_path / "storage",
         auth_secret_key="test-secret-key-with-plenty-of-entropy-123456",
         auth_rate_limit_capacity=auth_rate_limit_capacity,
@@ -76,7 +76,7 @@ def test_production_requires_strong_auth_secret(tmp_path: Path) -> None:
         Settings(
             _env_file=None,
             environment="production",
-            database_url="postgresql+psycopg://test:test@localhost:5432/quanta_prod",
+            database_url="postgresql+psycopg://test:test@localhost:5432/datalint_prod",
             storage_path=tmp_path / "storage",
         )
 
@@ -84,7 +84,7 @@ def test_production_requires_strong_auth_secret(tmp_path: Path) -> None:
         Settings(
             _env_file=None,
             environment="production",
-            database_url="postgresql+psycopg://test:test@localhost:5432/quanta_prod",
+            database_url="postgresql+psycopg://test:test@localhost:5432/datalint_prod",
             storage_path=tmp_path / "storage",
             auth_secret_key="short-secret",
         )
@@ -92,7 +92,7 @@ def test_production_requires_strong_auth_secret(tmp_path: Path) -> None:
     prod = Settings(
         _env_file=None,
         environment="production",
-        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_prod",
+        database_url="postgresql+psycopg://test:test@localhost:5432/datalint_prod",
         storage_path=tmp_path / "storage",
         auth_secret_key="a-very-long-production-secret-value-at-least-32",
     )

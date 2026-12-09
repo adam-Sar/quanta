@@ -10,7 +10,7 @@ import os
 import time
 from uuid import UUID
 
-AUTH_COOKIE_NAME = "quanta_session"
+AUTH_COOKIE_NAME = "datalint_session"
 _SCRYPT_N = 16_384
 _SCRYPT_R = 8
 _SCRYPT_P = 1

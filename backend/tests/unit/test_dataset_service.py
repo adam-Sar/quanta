@@ -48,7 +48,7 @@ def _settings(tmp_path: Path) -> Settings:
         app_name="Test",
         environment="test",
         log_format="console",
-        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+        database_url="postgresql+psycopg://test:test@localhost:5432/datalint_test",
         storage_path=tmp_path / "storage",
         max_upload_size_mb=1,
     )
@@ -199,7 +199,7 @@ def test_ingest_rejects_oversize_uploads(tmp_path: Path) -> None:
         app_name="Test",
         environment="test",
         log_format="console",
-        database_url="postgresql+psycopg://test:test@localhost:5432/quanta_test",
+        database_url="postgresql+psycopg://test:test@localhost:5432/datalint_test",
         storage_path=tmp_path / "storage",
         max_upload_size_mb=1,
     )

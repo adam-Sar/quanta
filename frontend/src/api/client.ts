@@ -10,7 +10,7 @@ export function generateRequestId(): string {
   return `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export class QuantaApiError extends Error {
+export class DataLintApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly details: Record<string, unknown> | unknown[] | null;
@@ -24,7 +24,7 @@ export class QuantaApiError extends Error {
     requestId: string;
   }) {
     super(params.message);
-    this.name = "QuantaApiError";
+    this.name = "DataLintApiError";
     this.status = params.status;
     this.code = params.code;
     this.details = params.details ?? null;
@@ -36,12 +36,12 @@ function parseErrorEnvelope(
   rawText: string,
   status: number,
   fallbackRequestId: string,
-): QuantaApiError {
+): DataLintApiError {
   if (rawText) {
     try {
       const parsed = JSON.parse(rawText) as Partial<ApiErrorEnvelope>;
       if (parsed.error && typeof parsed.error === "object") {
-        return new QuantaApiError({
+        return new DataLintApiError({
           status,
           code: parsed.error.code || `http_${status}`,
           message: parsed.error.message || `Request failed with status ${status}.`,
@@ -54,12 +54,12 @@ function parseErrorEnvelope(
     }
   }
 
-  return new QuantaApiError({
+  return new DataLintApiError({
     status,
     code: status >= 500 ? "internal_error" : `http_${status}`,
     message:
       status === 503
-        ? "Quanta backend is temporarily unavailable."
+        ? "DataLint backend is temporarily unavailable."
         : status >= 500
           ? "An unexpected server error occurred. Retry or inspect the request ID."
           : `Request failed with status ${status}.`,
@@ -89,10 +89,10 @@ export async function requestJson<T>(
       headers,
     });
   } catch {
-    throw new QuantaApiError({
+    throw new DataLintApiError({
       status: 0,
       code: "network_error",
-      message: "Unable to reach the Quanta API. Check that the backend service is running.",
+      message: "Unable to reach the DataLint API. Check that the backend service is running.",
       requestId: clientRequestId,
     });
   }
@@ -144,7 +144,7 @@ export function uploadDataset({
           resolve(JSON.parse(xhr.responseText) as DatasetResponse);
         } catch {
           reject(
-            new QuantaApiError({
+            new DataLintApiError({
               status: xhr.status,
               code: "invalid_response",
               message: "Received malformed JSON from dataset endpoint.",
@@ -160,7 +160,7 @@ export function uploadDataset({
 
     xhr.onerror = () => {
       reject(
-        new QuantaApiError({
+        new DataLintApiError({
           status: 0,
           code: "network_error",
           message: "Upload failed due to a network error.",

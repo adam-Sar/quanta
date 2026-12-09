@@ -1,14 +1,14 @@
 import { cn } from "@/lib/utils";
 
-interface QuantaLogoProps {
+interface DataLintLogoProps {
   collapsed?: boolean;
   className?: string;
 }
 
 /**
- * Flat geometric Quanta mark: three precision tabular strata with a single cobalt anchor bar.
+ * Flat geometric DataLint mark: three tabular rows with a cobalt anchor bar.
  */
-export function QuantaLogo({ collapsed = false, className }: QuantaLogoProps) {
+export function DataLintLogo({ collapsed = false, className }: DataLintLogoProps) {
   return (
     <div className={cn("inline-flex items-center gap-2.5 select-none", className)}>
       <svg
@@ -37,7 +37,7 @@ export function QuantaLogo({ collapsed = false, className }: QuantaLogoProps) {
       </svg>
       {!collapsed && (
         <span className="text-[16px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] leading-none">
-          Quanta
+          DataLint
         </span>
       )}
     </div>
