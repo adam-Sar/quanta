@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { motion } from "motion/react";
 import {
   Check,
@@ -7,6 +7,7 @@ import {
   Copy,
   GitCompare,
   Play,
+  Trash2,
 } from "lucide-react";
 import {
   isNotReadyConflict,
@@ -16,6 +17,7 @@ import {
   useDatasetProfile,
   useDatasetScore,
   useDatasetVersions,
+  useDeleteDataset,
   useInterpretations,
   useRecommendations,
 } from "@/api/hooks";
@@ -59,7 +61,10 @@ const TABS: Array<{ id: WorkbenchTabId; label: string }> = [
 
 export default function DatasetWorkbenchPage() {
   const { datasetId = "" } = useParams();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const deleteDataset = useDeleteDataset();
 
   const tabParam = searchParams.get("tab") as WorkbenchTabId | null;
   const activeTab: WorkbenchTabId = TABS.some((t) => t.id === tabParam)
@@ -322,8 +327,50 @@ export default function DatasetWorkbenchPage() {
               <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span>{pipelineStep ?? "Run analysis"}</span>
             </Button>
+
+            {confirmDelete ? (
+              <div className="inline-flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={deleteDataset.isPending}
+                  onClick={() => {
+                    void deleteDataset
+                      .mutateAsync(dataset.id)
+                      .then(() => navigate("/datasets", { replace: true }));
+                  }}
+                >
+                  {deleteDataset.isPending ? "Deleting..." : "Confirm delete"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={deleteDataset.isPending}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="secondary"
+                onClick={() => setConfirmDelete(true)}
+                aria-label="Delete dataset"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>Delete</span>
+              </Button>
+            )}
           </div>
         </div>
+
+        {deleteDataset.isError && (
+          <ErrorBanner
+            error={deleteDataset.error}
+            title="Could not delete dataset"
+            className="mt-3"
+          />
+        )}
 
         {/* Pipeline stages strip */}
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3.5 text-[12px]">

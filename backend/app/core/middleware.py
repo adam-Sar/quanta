@@ -58,6 +58,14 @@ _AUTH_LIMITER_CAPACITY: int = _AUTH_LIMITER.capacity
 _AUTH_LIMITER_WINDOW_SECONDS: float = _AUTH_LIMITER.window_seconds
 _AUTH_SENSITIVE_PATHS = frozenset({"/auth/login", "/auth/register"})
 
+_CHAT_LIMITER: SlidingWindowRateLimiter = SlidingWindowRateLimiter(
+    capacity=get_settings().agent_thread_rate_limit_capacity,
+    window_seconds=get_settings().agent_thread_rate_limit_window_seconds,
+)
+_CHAT_LIMITER_CAPACITY: int = _CHAT_LIMITER.capacity
+_CHAT_LIMITER_WINDOW_SECONDS: float = _CHAT_LIMITER.window_seconds
+_CHAT_CREATE_PATH = "/agent/threads"
+
 
 def _request_id_from(request: Request) -> str:
     candidate = request.headers.get("X-Request-ID", "")
@@ -149,11 +157,29 @@ def _get_auth_limiter(settings: Settings) -> SlidingWindowRateLimiter:
     return _AUTH_LIMITER
 
 
+def _get_chat_limiter(settings: Settings) -> SlidingWindowRateLimiter:
+    """Return the limiter used when starting new agent conversations."""
+
+    global _CHAT_LIMITER, _CHAT_LIMITER_CAPACITY, _CHAT_LIMITER_WINDOW_SECONDS
+    if (
+        settings.agent_thread_rate_limit_capacity != _CHAT_LIMITER_CAPACITY
+        or settings.agent_thread_rate_limit_window_seconds != _CHAT_LIMITER_WINDOW_SECONDS
+    ):
+        _CHAT_LIMITER = SlidingWindowRateLimiter(
+            capacity=settings.agent_thread_rate_limit_capacity,
+            window_seconds=settings.agent_thread_rate_limit_window_seconds,
+        )
+        _CHAT_LIMITER_CAPACITY = settings.agent_thread_rate_limit_capacity
+        _CHAT_LIMITER_WINDOW_SECONDS = settings.agent_thread_rate_limit_window_seconds
+    return _CHAT_LIMITER
+
+
 def reset_limiter() -> None:
     """Clear all rate-limit buckets. Test-only convenience."""
 
     _LIMITER.reset()
     _AUTH_LIMITER.reset()
+    _CHAT_LIMITER.reset()
 
 
 def _build_rate_limit_response(
@@ -162,13 +188,14 @@ def _build_rate_limit_response(
     request_id: str,
     retry_after_seconds: int,
     scope: str,
+    message: str = "Too many requests. Retry after the indicated delay.",
 ) -> JSONResponse:
     """Return the standard 429 envelope for the rate-limit middleware."""
 
     body = ErrorResponse(
         error=ErrorDetail(
             code="rate_limit_exceeded",
-            message="Too many requests. Retry after the indicated delay.",
+            message=message,
             details={
                 "retry_after_seconds": retry_after_seconds,
                 "scope": scope,
@@ -224,6 +251,32 @@ async def request_context_middleware(
                     request_id=request_id,
                     retry_after_seconds=auth_decision.retry_after_seconds,
                     scope=auth_decision.scope,
+                )
+                status_code = response.status_code
+                return response
+        if request.method == "POST" and request.url.path == _CHAT_CREATE_PATH:
+            chat_decision = _get_chat_limiter(settings).check(
+                client_key=client_key,
+                scope=scope,
+            )
+            if not chat_decision.allowed:
+                logger.warning(
+                    "chat_create_rate_limit_exceeded",
+                    extra={
+                        "client_key": client_key,
+                        "scope": chat_decision.scope,
+                        "retry_after_seconds": chat_decision.retry_after_seconds,
+                    },
+                )
+                response = _build_rate_limit_response(
+                    request,
+                    request_id=request_id,
+                    retry_after_seconds=chat_decision.retry_after_seconds,
+                    scope=chat_decision.scope,
+                    message=(
+                        f"You can start at most {settings.agent_thread_rate_limit_capacity} "
+                        "new chats every 15 minutes. Wait before starting another chat."
+                    ),
                 )
                 status_code = response.status_code
                 return response

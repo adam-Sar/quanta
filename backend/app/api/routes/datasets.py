@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.api.dependencies import (
@@ -152,6 +152,23 @@ def get_dataset(
     service: Annotated[DatasetService, Depends(get_dataset_service)],
 ) -> DatasetResponse:
     return _to_dataset_response(service.get(dataset_id))
+
+
+@router.delete(
+    "/{dataset_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_dataset_access)],
+    responses={404: {"model": ErrorResponse}},
+    summary="Delete a dataset and its stored files",
+    operation_id="delete_dataset",
+)
+def delete_dataset(
+    dataset_id: UUID,
+    service: Annotated[DatasetService, Depends(get_dataset_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> Response:
+    service.delete_dataset(dataset_id, owner_id=current_user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get(

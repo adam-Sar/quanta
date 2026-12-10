@@ -24,3 +24,16 @@ class DatasetVersionNotFoundError(ApplicationError):
             status_code=HTTPStatus.NOT_FOUND,
             details={"dataset_id": str(dataset_id), "version_id": str(version_id)},
         )
+
+
+class DatasetLimitExceededError(ApplicationError):
+    def __init__(self, limit: int) -> None:
+        super().__init__(
+            code="dataset_limit_exceeded",
+            message=(
+                f"You can store up to {limit} datasets. "
+                "Delete an old dataset before uploading another."
+            ),
+            status_code=HTTPStatus.CONFLICT,
+            details={"max_datasets_per_user": limit},
+        )

@@ -488,6 +488,27 @@ def test_agent_tools_and_api_routes(
     assert err_resp.json()["error"]["code"] == "ai_provider_error"
     assert "DEADLINE_EXCEEDED" in err_resp.json()["error"]["message"]
 
+    # Enforce max 6 user messages per chat thread.
+    app.dependency_overrides[get_agent_service] = lambda: AgentService(
+        session=session, settings=settings
+    )
+    capped_thread = client.post("/agent/threads", json={"dataset_id": str(ds_id)})
+    assert capped_thread.status_code == 201
+    capped_id = capped_thread.json()["thread_id"]
+    for idx in range(settings.agent_max_messages_per_thread):
+        ok_msg = client.post(
+            f"/agent/threads/{capped_id}/messages",
+            json={"content": f"Message {idx + 1}"},
+        )
+        assert ok_msg.status_code == 200
+
+    blocked_msg = client.post(
+        f"/agent/threads/{capped_id}/messages",
+        json={"content": "One message too many"},
+    )
+    assert blocked_msg.status_code == 409
+    assert blocked_msg.json()["error"]["code"] == "chat_message_limit_reached"
+
 
 def test_column_named_count_profiles_and_transforms_without_duplicate_error(
     session: Session,

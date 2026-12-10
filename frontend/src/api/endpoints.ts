@@ -61,6 +61,8 @@ export const datasetsApi = {
     requestJson<DatasetListResponse>(withPage("/datasets", page, pageSize)),
   get: (datasetId: string) =>
     requestJson<DatasetResponse>(`/datasets/${datasetId}`),
+  remove: (datasetId: string) =>
+    requestJson<void>(`/datasets/${datasetId}`, { method: "DELETE" }),
   listVersions: (datasetId: string, page = 1, pageSize = 50) =>
     requestJson<DatasetVersionListResponse>(
       withPage(`/datasets/${datasetId}/versions`, page, pageSize),

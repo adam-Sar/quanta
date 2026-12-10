@@ -298,6 +298,7 @@ def test_cross_tenant_isolation_across_api_and_agent_tools(
             assert bob.get(path).status_code == 404, f"Expected 404 for Bob on {path}"
 
         assert bob.post(f"/datasets/{ds_id}/jobs", json={"kind": "profile"}).status_code == 404
+        assert bob.delete(f"/datasets/{ds_id}").status_code == 404
         assert bob.post("/agent/threads", json={"dataset_id": ds_id}).status_code == 404
         assert (
             bob.post(f"/agent/threads/{thread_id}/messages", json={"content": "hi"}).status_code
@@ -326,3 +327,32 @@ def test_cross_tenant_isolation_across_api_and_agent_tools(
             assert "alice_secret_sales" not in ctx_out
             with pytest.raises(ValueError, match="Dataset not found"):
                 bob_tools["sample_dataset_rows"].invoke({"dataset_id": ds_id})
+
+
+def test_agent_thread_creation_rate_limit(
+    auth_app: tuple[FastAPI, sessionmaker[Session]],
+) -> None:
+    application, _ = auth_app
+    with TestClient(application) as client:
+        reg = client.post(
+            "/auth/register",
+            json={"email": "chatcap@example.com", "name": "Chat Cap", "password": "password-123"},
+        )
+        assert reg.status_code == 201
+
+        upload = client.post(
+            "/datasets",
+            data={"name": "sample"},
+            files={"file": ("sample.csv", io.BytesIO(b"id\n1\n"), "text/csv")},
+        )
+        assert upload.status_code == 201
+        ds_id = upload.json()["id"]
+
+        for _ in range(application.state.settings.agent_thread_rate_limit_capacity):
+            resp = client.post("/agent/threads", json={"dataset_id": ds_id})
+            assert resp.status_code == 201
+
+        blocked = client.post("/agent/threads", json={"dataset_id": ds_id})
+        assert blocked.status_code == 429
+        assert blocked.json()["error"]["code"] == "rate_limit_exceeded"
+        assert int(blocked.headers["Retry-After"]) >= 1

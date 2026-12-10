@@ -21,7 +21,11 @@ from app.ingestion.exceptions import InvalidDatasetFileError
 from app.ingestion.readers.registry import MetadataReaderRegistry
 from app.ingestion.types import DatasetFormat, DatasetVersionStatus, StagedUpload
 from app.ingestion.validators.files import DatasetFileValidator, normalize_original_filename
-from app.services.exceptions import DatasetNotFoundError, DatasetVersionNotFoundError
+from app.services.exceptions import (
+    DatasetLimitExceededError,
+    DatasetNotFoundError,
+    DatasetVersionNotFoundError,
+)
 from app.storage.files import FileStorage, LocalFileStorage
 
 logger = logging.getLogger(__name__)
@@ -62,6 +66,8 @@ class DatasetService:
         description: str | None,
         owner_id: UUID,
     ) -> Dataset:
+        if self.repository.count_for_owner(owner_id) >= self.settings.max_datasets_per_user:
+            raise DatasetLimitExceededError(self.settings.max_datasets_per_user)
         original_filename = normalize_original_filename(upload.filename)
         staged: StagedUpload | None = None
         storage_key: str | None = None
@@ -219,6 +225,17 @@ class DatasetService:
         ]
         return version, list(frame.columns), rows
 
+    def delete_dataset(self, dataset_id: UUID, *, owner_id: UUID) -> None:
+        dataset = self.session.scalar(
+            select(Dataset).where(Dataset.id == dataset_id, Dataset.owner_id == owner_id)
+        )
+        if dataset is None:
+            raise DatasetNotFoundError(dataset_id)
+        storage_keys = [version.storage_key for version in dataset.versions]
+        self.session.delete(dataset)
+        self.session.commit()
+        _remove_dataset_files(self.storage, storage_keys, [str(dataset_id)])
+
     def _delete_after_failure(self, storage_key: str) -> None:
         try:
             self.storage.delete(storage_key)
@@ -245,6 +262,22 @@ def _json_cell(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(k): _json_cell(v) for k, v in value.items()}
     return value
+
+
+def _remove_dataset_files(
+    storage: FileStorage,
+    storage_keys: list[str],
+    dataset_ids: list[str],
+) -> None:
+    for key in storage_keys:
+        try:
+            storage.delete(key)
+        except OSError:
+            logger.warning("dataset_storage_delete_failed", extra={"storage_key": key})
+    storage_root = getattr(storage, "root", None)
+    if isinstance(storage_root, Path):
+        for ds_id in dataset_ids:
+            shutil.rmtree(storage_root / "datasets" / ds_id, ignore_errors=True)
 
 
 def purge_expired_datasets(
@@ -277,11 +310,5 @@ def purge_expired_datasets(
         session.delete(dataset)
     session.commit()
 
-    for key in storage_keys:
-        try:
-            storage.delete(key)
-        except OSError:
-            logger.warning("expired_storage_delete_failed", extra={"storage_key": key})
-    for ds_id in dataset_ids:
-        shutil.rmtree(storage.root / "datasets" / ds_id, ignore_errors=True)
+    _remove_dataset_files(storage, storage_keys, dataset_ids)
     return len(expired)

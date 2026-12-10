@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Database, Plus, Search } from "lucide-react";
-import { useDatasets } from "@/api/hooks";
+import { ArrowUpRight, Database, Plus, Search, Trash2 } from "lucide-react";
+import { useDatasets, useDeleteDataset } from "@/api/hooks";
 import { FormatBadge } from "@/components/common/DomainBadges";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
@@ -26,8 +26,10 @@ export default function DatasetsCatalogPage() {
   const [search, setSearch] = useState("");
   const [formatFilter, setFormatFilter] = useState<FormatFilter>("all");
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useDatasets(page, 50);
+  const deleteDataset = useDeleteDataset();
 
   const items = useMemo(() => {
     const raw = data?.items ?? [];
@@ -115,6 +117,10 @@ export default function DatasetsCatalogPage() {
         />
       )}
 
+      {deleteDataset.isError && (
+        <ErrorBanner error={deleteDataset.error} title="Could not delete dataset" />
+      )}
+
       {isLoading ? (
         <Card className="p-6">
           <div className="space-y-3">
@@ -161,7 +167,7 @@ export default function DatasetsCatalogPage() {
                 <TableHead className="text-right">Columns</TableHead>
                 <TableHead className="text-right">Size</TableHead>
                 <TableHead>Updated</TableHead>
-                <TableHead className="text-right">Workbench</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -199,13 +205,51 @@ export default function DatasetsCatalogPage() {
                       {formatRelativeTime(dataset.updated_at)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Link
-                        to={`/datasets/${dataset.id}`}
-                        className="inline-flex items-center gap-1 rounded-[var(--radius-tag)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-raised)]"
-                      >
-                        <span>Inspect</span>
-                        <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                      </Link>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {confirmDeleteId === dataset.id ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              disabled={deleteDataset.isPending}
+                              onClick={() => {
+                                void deleteDataset
+                                  .mutateAsync(dataset.id)
+                                  .then(() => setConfirmDeleteId(null));
+                              }}
+                            >
+                              {deleteDataset.isPending ? "Deleting..." : "Confirm"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={deleteDataset.isPending}
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Link
+                              to={`/datasets/${dataset.id}`}
+                              className="inline-flex items-center gap-1 rounded-[var(--radius-tag)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-raised)]"
+                            >
+                              <span>Inspect</span>
+                              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(dataset.id)}
+                              aria-label={`Delete ${dataset.name}`}
+                              title={`Delete ${dataset.name}`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-tag)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[#fecaca] hover:text-[var(--status-critical)] cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );

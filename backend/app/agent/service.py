@@ -39,6 +39,19 @@ class AgentThreadNotFoundError(ApplicationError):
         )
 
 
+class AgentThreadMessageLimitError(ApplicationError):
+    def __init__(self, limit: int) -> None:
+        super().__init__(
+            code="chat_message_limit_reached",
+            message=(
+                f"This chat reached the limit of {limit} messages. "
+                "Start a new chat to continue."
+            ),
+            status_code=409,
+            details={"max_messages_per_thread": limit},
+        )
+
+
 class AgentService:
     """Manage persistent agent threads and dispatch LangGraph Gemini turns."""
 
@@ -168,6 +181,9 @@ class AgentService:
         focus_recommendation_id: UUID | None = None,
     ) -> tuple[AgentThread, AgentMessage, AgentMessage, list[Recommendation]]:
         thread = self.get_thread(thread_id, owner_id=owner_id)
+        user_turns = sum(1 for message in thread.messages if message.role == "user")
+        if user_turns >= self.settings.agent_max_messages_per_thread:
+            raise AgentThreadMessageLimitError(self.settings.agent_max_messages_per_thread)
 
         if dataset_id is not None and thread.dataset_id != dataset_id:
             owned_dataset = self.session.scalar(

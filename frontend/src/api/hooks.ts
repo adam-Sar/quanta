@@ -340,6 +340,18 @@ export function useDatasetMutations(datasetId: string) {
   };
 }
 
+export function useDeleteDataset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (datasetId: string) => datasetsApi.remove(datasetId),
+    onSuccess: (_res, datasetId) => {
+      qc.removeQueries({ queryKey: ["dataset", datasetId] });
+      void qc.invalidateQueries({ queryKey: ["datasets"] });
+      void qc.invalidateQueries({ queryKey: ["agent", "threads"] });
+    },
+  });
+}
+
 export function useAgentThreads(datasetId?: string) {
   return useQuery({
     queryKey: queryKeys.agentThreads(datasetId),

@@ -327,3 +327,45 @@ def test_preview_rows_and_download_version(
     assert dl_resp.status_code == 200
     assert dl_resp.content == csv_bytes
     assert "people_v1.csv" in dl_resp.headers.get("content-disposition", "")
+
+
+def test_delete_dataset_and_per_user_dataset_cap(
+    application: FastAPI,
+    client: TestClient,
+    dataset_environment: None,
+) -> None:
+    limit = application.state.settings.max_datasets_per_user
+    created_ids: list[str] = []
+    for idx in range(limit):
+        resp = client.post(
+            "/datasets",
+            data={"name": f"people_{idx}"},
+            files={"file": (f"people_{idx}.csv", io.BytesIO(b"id\n1\n"), "text/csv")},
+        )
+        assert resp.status_code == 201
+        created_ids.append(resp.json()["id"])
+
+    first_id = created_ids[0]
+    storage_root = application.state.settings.storage_path
+    assert any(first_id in str(path) for path in storage_root.rglob("*"))
+
+    blocked = client.post(
+        "/datasets",
+        data={"name": "one_too_many"},
+        files={"file": ("extra.csv", io.BytesIO(b"id\n1\n"), "text/csv")},
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "dataset_limit_exceeded"
+
+    deleted = client.delete(f"/datasets/{first_id}")
+    assert deleted.status_code == 204
+    assert not any(first_id in str(path) for path in storage_root.rglob("*"))
+    assert client.get(f"/datasets/{first_id}").status_code == 404
+    assert client.delete(f"/datasets/{first_id}").status_code == 404
+
+    retry = client.post(
+        "/datasets",
+        data={"name": "after_delete"},
+        files={"file": ("after.csv", io.BytesIO(b"id\n1\n"), "text/csv")},
+    )
+    assert retry.status_code == 201

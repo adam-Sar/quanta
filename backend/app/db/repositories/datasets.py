@@ -40,6 +40,10 @@ class DatasetRepository:
         statement = select(Dataset.id).where(Dataset.id == dataset_id).limit(1)
         return self.session.scalar(statement) is not None
 
+    def count_for_owner(self, owner_id: UUID) -> int:
+        statement = select(func.count()).select_from(Dataset).where(Dataset.owner_id == owner_id)
+        return int(self.session.scalar(statement) or 0)
+
     def list_datasets(
         self,
         *,

@@ -44,6 +44,7 @@ class Settings(BaseSettings):
 
     storage_path: Path = Path("./var/storage")
     max_upload_size_mb: int = Field(default=250, ge=1, le=10_000)
+    max_datasets_per_user: int = Field(default=5, ge=1, le=500)
     dataset_retention_hours: int = Field(default=48, ge=0, le=8_760)
     upload_chunk_size_bytes: int = Field(default=1024 * 1024, ge=64 * 1024, le=16 * 1024 * 1024)
     csv_infer_schema_length: int = Field(default=10_000, ge=100, le=1_000_000)
@@ -125,6 +126,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = Field(default=None, repr=False)
     llm_model: str | None = "gemini-3.5-flash-lite"
     agent_max_tool_steps: int = Field(default=8, ge=1, le=20)
+    agent_max_messages_per_thread: int = Field(default=6, ge=1, le=100)
+    agent_thread_rate_limit_capacity: int = Field(default=3, ge=1, le=100)
+    agent_thread_rate_limit_window_seconds: float = Field(default=900.0, ge=1.0, le=86_400.0)
     redis_url: str | None = Field(default=None, repr=False)
 
     # Auth settings. Production requires a distinct >=32-char AUTH_SECRET_KEY.

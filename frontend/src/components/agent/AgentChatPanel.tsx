@@ -150,6 +150,8 @@ export function AgentChatPanel({
   }, [threadId]);
 
   const messages = threadQuery.data?.messages ?? [];
+  const userMessageCount = messages.filter((m) => m.role === "user").length;
+  const isMessageLimitReached = userMessageCount >= 6;
   const isBusy = createThread.isPending || sendMessage.isPending;
 
   useEffect(() => {
@@ -245,7 +247,7 @@ export function AgentChatPanel({
         </div>
         {threadQuery.data && (
           <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0">
-            {threadQuery.data.provider_name} · {threadQuery.data.model_name}
+            {userMessageCount}/6 messages · {threadQuery.data.model_name}
           </span>
         )}
       </CardHeader>
@@ -393,19 +395,27 @@ export function AgentChatPanel({
           <div ref={endRef} />
         </div>
 
+        {isMessageLimitReached && (
+          <div className="rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-[12px] text-[var(--text-secondary)]">
+            This chat reached the 6-message limit. Start a new chat to continue.
+          </div>
+        )}
+
         <form onSubmit={(e) => void handleSubmit(e)} className="flex gap-2">
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={
-              datasetName
-                ? `Ask about ${datasetName} or request a fix...`
-                : "Ask about your datasets..."
+              isMessageLimitReached
+                ? "Chat limit reached (6/6). Start a new chat."
+                : datasetName
+                  ? `Ask about ${datasetName} or request a fix...`
+                  : "Ask about your datasets..."
             }
-            disabled={isBusy}
+            disabled={isBusy || isMessageLimitReached}
             className="h-9 flex-1 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-50"
           />
-          <Button type="submit" disabled={isBusy || !input.trim()}>
+          <Button type="submit" disabled={isBusy || isMessageLimitReached || !input.trim()}>
             <Send className="h-3.5 w-3.5" strokeWidth={1.5} />
             <span>Send</span>
           </Button>
