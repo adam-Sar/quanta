@@ -60,6 +60,7 @@ export default function AIReasoningTab({
 
   useEffect(() => {
     setSelectedIdx(0);
+    setActiveThreadId(null);
   }, [datasetId, versionId, activeProfileId]);
 
   const runs = !versionId || activeProfileId ? (interpretationsQuery.data?.items ?? []) : [];

@@ -133,13 +133,21 @@ export function AgentChatPanel({
   const autoSentKeyRef = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
-  const effectiveThreadId = threadId ?? localThreadId;
+  const effectiveThreadId = threadId !== undefined ? threadId : localThreadId;
   const threadQuery = useAgentThread(effectiveThreadId ?? undefined);
   const { createThread, sendMessage } = useAgentMutations(datasetId ?? undefined);
 
   useEffect(() => {
     setLocalThreadId(null);
   }, [datasetId]);
+
+  useEffect(() => {
+    if (threadId === null) {
+      setLocalThreadId(null);
+      setLocalError(null);
+      setAppliedMap({});
+    }
+  }, [threadId]);
 
   const messages = threadQuery.data?.messages ?? [];
   const isBusy = createThread.isPending || sendMessage.isPending;

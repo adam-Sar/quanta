@@ -730,6 +730,106 @@ describe("AgentChatPanel autoPrompt & context binding", () => {
     expect(screen.getByText("USD")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Confirm & apply/i })).toBeInTheDocument();
   });
+
+  it("resets to an empty chat when controlled threadId returns to null", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : "";
+      if (url.endsWith("/agent/threads")) {
+        return new Response(
+          JSON.stringify({
+            thread_id: "th-new",
+            dataset_id: "ds-1",
+            dataset_version_id: "ver-1",
+            focus_recommendation_id: null,
+            title: "orders assistant",
+            provider_name: "gemini",
+            model_name: "gemini-3.5-flash-lite",
+            created_at: "2026-12-10T00:00:00Z",
+            updated_at: "2026-12-10T00:00:00Z",
+            messages: [],
+          }),
+          { status: 201 },
+        );
+      }
+      if (url.endsWith("/agent/threads/th-new/messages")) {
+        const userMsg = {
+          message_id: "m-1",
+          thread_id: "th-new",
+          role: "user",
+          content: "First question",
+          tool_events: [],
+          proposed_recommendation_ids: [],
+          pending_action: null,
+          created_at: "2026-12-10T00:00:01Z",
+        };
+        const botMsg = {
+          message_id: "m-2",
+          thread_id: "th-new",
+          role: "assistant",
+          content: "First reply",
+          tool_events: [],
+          proposed_recommendation_ids: [],
+          pending_action: null,
+          created_at: "2026-12-10T00:00:02Z",
+        };
+        return new Response(
+          JSON.stringify({
+            thread: {
+              thread_id: "th-new",
+              dataset_id: "ds-1",
+              dataset_version_id: "ver-1",
+              focus_recommendation_id: null,
+              title: "orders assistant",
+              provider_name: "gemini",
+              model_name: "gemini-3.5-flash-lite",
+              created_at: "2026-12-10T00:00:00Z",
+              updated_at: "2026-12-10T00:00:02Z",
+              messages: [userMsg, botMsg],
+            },
+            user_message: userMsg,
+            assistant_message: botMsg,
+            updated_recommendations: [],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const renderPanel = (threadId: string | null, onThreadChange?: (id: string) => void) => (
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <AgentChatPanel
+            datasetId="ds-1"
+            datasetName="orders"
+            versionId="ver-1"
+            versionNumber={1}
+            threadId={threadId}
+            onThreadChange={onThreadChange}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const view = render(
+      renderPanel(null, (id) => view.rerender(renderPanel(id))),
+    );
+    const textbox = screen.getByRole("textbox");
+    await user.type(textbox, "First question");
+    await user.click(screen.getByRole("button", { name: /Send/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("First reply")).toBeInTheDocument();
+    });
+
+    // Clicking New chat sets threadId back from "th-new" to null.
+    view.rerender(renderPanel(null));
+    await waitFor(() => {
+      expect(screen.queryByText("First reply")).not.toBeInTheDocument();
+    });
+  });
 });
 
 describe("AuthPage", () => {
