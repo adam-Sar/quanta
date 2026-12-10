@@ -64,7 +64,7 @@ describe("DataLint API client & error envelope", () => {
     expect(sentHeaders.get("X-Request-ID")).toMatch(/^ui-/);
   });
 
-  it("renders ErrorBanner with error code and request ID", () => {
+  it("renders clean ErrorBanner without exposing internal codes or request IDs", () => {
     const err = new DataLintApiError({
       status: 409,
       code: "dataset_not_profileable",
@@ -73,9 +73,10 @@ describe("DataLint API client & error envelope", () => {
     });
 
     render(<ErrorBanner error={err} title="Profile failed" />);
-    expect(screen.getByText("dataset_not_profileable")).toBeInTheDocument();
+    expect(screen.getByText("Profile failed")).toBeInTheDocument();
     expect(screen.getByText("Dataset has no active version.")).toBeInTheDocument();
-    expect(screen.getByText("req-abc-999")).toBeInTheDocument();
+    expect(screen.queryByText("dataset_not_profileable")).not.toBeInTheDocument();
+    expect(screen.queryByText(/req-abc-999/)).not.toBeInTheDocument();
   });
 });
 

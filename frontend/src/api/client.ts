@@ -32,6 +32,20 @@ export class DataLintApiError extends Error {
   }
 }
 
+function extractErrorMessage(parsed: Partial<ApiErrorEnvelope>, status: number): string {
+  const err = parsed.error;
+  if (!err || typeof err !== "object") {
+    return `Request failed with status ${status}.`;
+  }
+  if (err.code === "validation_error" && Array.isArray(err.details) && err.details.length > 0) {
+    const first = err.details[0] as { message?: unknown };
+    if (typeof first?.message === "string" && first.message.trim()) {
+      return first.message.replace(/^Value error,\s*/i, "");
+    }
+  }
+  return err.message || `Request failed with status ${status}.`;
+}
+
 function parseErrorEnvelope(
   rawText: string,
   status: number,
@@ -44,7 +58,7 @@ function parseErrorEnvelope(
         return new DataLintApiError({
           status,
           code: parsed.error.code || `http_${status}`,
-          message: parsed.error.message || `Request failed with status ${status}.`,
+          message: extractErrorMessage(parsed, status),
           details: parsed.error.details ?? null,
           requestId: parsed.error.request_id || fallbackRequestId,
         });
@@ -61,7 +75,7 @@ function parseErrorEnvelope(
       status === 503
         ? "DataLint backend is temporarily unavailable."
         : status >= 500
-          ? "An unexpected server error occurred. Retry or inspect the request ID."
+          ? "An unexpected server error occurred. Please try again."
           : `Request failed with status ${status}.`,
     details: null,
     requestId: fallbackRequestId,
