@@ -1,6 +1,6 @@
 # Production Caddy config for EC2 / Oracle Cloud.
-# Set DATALINT_DOMAIN to your domain name for automatic HTTPS (defaults to :80 HTTP).
-{$DATALINT_DOMAIN::80} {
+# Serves both {$DATALINT_DOMAIN} (HTTPS) and :80 (HTTP IP fallback).
+(datalint_app) {
 	encode zstd gzip
 
 	handle_path /api/* {
@@ -12,4 +12,12 @@
 		try_files {path} /index.html
 		file_server
 	}
+}
+
+{$DATALINT_DOMAIN:datalint.xyz}, www.{$DATALINT_DOMAIN:datalint.xyz} {
+	import datalint_app
+}
+
+:80 {
+	import datalint_app
 }
